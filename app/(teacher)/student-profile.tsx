@@ -5,12 +5,12 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { heightPercentageToDP as hp, widthPercentageToDP as wp } from 'react-native-responsive-screen';
 import {
-  ArrowLeft, User, Phone, MapPin, Heart, BookOpen,
-  ClipboardList, Droplet, Calendar, TrendingUp,
+  ArrowLeft, Mail, User, Phone, MapPin, Heart, BookOpen,
+  ClipboardList, Droplet, Calendar, TrendingUp, Award,
+  ChevronDown, ChevronUp, Check,
 } from 'lucide-react-native';
 import { Avatar } from '../../components/ui/Avatar';
-import { Card } from '../../components/ui/Card';
-import { getProfile } from '../../data/studentProfiles';
+import { getProfile, getProfilesByClass } from '../../data/studentProfiles';
 import { getTermSummary } from '../../data/attendanceStore';
 import {
   getGrade, scoreToGrade,
@@ -32,22 +32,23 @@ export default function StudentProfileScreen() {
   const { classId, studentId } = useLocalSearchParams<{ classId: string; studentId: string }>();
   const [selectedTerm, setSelectedTerm] = useState(CURRENT_TERM);
   const [selectedAssignment, setSelectedAssignment] = useState<string>(ASSIGNMENT_TYPES[0]);
+  const [assignmentOpen, setAssignmentOpen] = useState(false);
   const [tick, setTick] = useState(0);
+  const unread = 1;
 
   useEffect(() => subscribe(() => setTick(t => t + 1)), []);
 
-  const profile = getProfile(classId, Number(studentId));
+  const profile = getProfile(classId ?? '', Number(studentId));
   const sid = Number(studentId);
   const subjects = SUBJECTS_BY_CLASS[classId ?? ''] ?? [];
 
   const attendanceSummary = useCallback(() =>
-    getTermSummary(classId, selectedTerm), [classId, selectedTerm]);
+    getTermSummary(classId ?? '', selectedTerm), [classId, selectedTerm]);
 
   const studentAttendance = attendanceSummary().students.find(
     s => s.student.id === sid,
   );
 
-  // Per-subject scores for the active assignment tab — tick as dep re-runs when grades are saved
   const subjectScores = useMemo(() => subjects.map(subj => {
     const entry = getGrade(classId ?? '', sid, subj, selectedAssignment, CURRENT_TERM);
     const n = entry.score !== '' ? parseInt(entry.score) : null;
@@ -55,7 +56,6 @@ export default function StudentProfileScreen() {
     return { subj, score: entry.score, n, grade };
   }), [classId, sid, subjects, selectedAssignment, tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // All-assignment overview
   const assignmentOverview = useMemo(() => ASSIGNMENT_TYPES.map(asgn => {
     const asgnScores = subjects
       .map(subj => getGrade(classId ?? '', sid, subj, asgn, CURRENT_TERM).score)
@@ -68,11 +68,30 @@ export default function StudentProfileScreen() {
     return { asgn, avg, grade };
   }), [classId, sid, subjects, tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Header overall avg (across all assignments)
   const overallAvg = (() => {
     const vals = assignmentOverview.filter(o => o.avg !== null).map(o => o.avg as number);
     return vals.length > 0 ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : 0;
   })();
+
+  // Class position based on overall average across all assignments & subjects
+  const classPosition = useMemo(() => {
+    const classProfiles = getProfilesByClass(classId ?? '');
+    const ranked = classProfiles.map(p => {
+      let total = 0;
+      let count = 0;
+      for (const subj of subjects) {
+        for (const asgn of ASSIGNMENT_TYPES) {
+          const s = getGrade(classId ?? '', p.id, subj, asgn, CURRENT_TERM).score;
+          if (s !== '') { total += parseInt(s); count++; }
+        }
+      }
+      return { id: p.id, avg: count > 0 ? total / count : -1 };
+    })
+      .filter(r => r.avg >= 0)
+      .sort((a, b) => b.avg - a.avg);
+    const idx = ranked.findIndex(r => r.id === sid);
+    return { rank: idx >= 0 ? idx + 1 : null, total: ranked.length };
+  }, [classId, sid, subjects, tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!profile) {
     return (
@@ -97,97 +116,152 @@ export default function StudentProfileScreen() {
     );
   };
 
+  const ordinal = (n: number) => {
+    const s = ['th', 'st', 'nd', 'rd'];
+    const v = n % 100;
+    return n + (s[(v - 20) % 10] || s[v] || s[0]);
+  };
+
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false}>
+    <SafeAreaView style={styles.container} edges={['top']}>
 
-        {/* ── Header ── */}
-        <LinearGradient colors={['#059669', '#047857']} style={styles.header}>
-          <View style={styles.headerTop}>
-            <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-              <ArrowLeft size={wp('5%')} color="#FFFFFF" />
-            </TouchableOpacity>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.headerTitle}>Student Profile</Text>
-              <Text style={styles.headerSub}>{profile.classId}</Text>
-            </View>
-          </View>
+      {/* Header */}
+      <LinearGradient colors={['#7DD3FC', '#38BDF8'] as const} style={styles.header}>
+        <View style={styles.headerRow}>
+          <TouchableOpacity
+            style={styles.iconCircle}
+            activeOpacity={0.8}
+            onPress={() => (router.canGoBack() ? router.back() : router.push('/(teacher)' as any))}
+          >
+            <ArrowLeft size={wp('5%')} color="#FFFFFF" />
+          </TouchableOpacity>
 
-          {/* Avatar + name */}
-          <View style={styles.avatarSection}>
-            <Avatar name={profile.name} size={wp('20%')} />
-            <Text style={styles.profileName}>{profile.name}</Text>
-            <View style={styles.profileMeta}>
-              <View style={styles.metaPill}>
-                <Text style={styles.metaPillText}>Roll #{profile.roll}</Text>
+          <Text style={styles.headerTitle}>Student Profile</Text>
+
+          <TouchableOpacity
+            style={styles.mailWrap}
+            activeOpacity={0.8}
+            onPress={() => router.push('/(teacher)/notifications' as any)}
+          >
+            <Mail size={wp('6%')} color="#FFFFFF" />
+            {unread > 0 && (
+              <View style={styles.mailBadge}>
+                <Text style={styles.mailBadgeText}>{unread}</Text>
               </View>
-              <View style={[styles.metaPill, { backgroundColor: profile.gender === 'Male' ? 'rgba(59,130,246,0.3)' : 'rgba(236,72,153,0.3)' }]}>
-                <Text style={styles.metaPillText}>
-                  {profile.gender === 'Male' ? '♂' : '♀'} {profile.gender}
+            )}
+          </TouchableOpacity>
+        </View>
+      </LinearGradient>
+
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: hp('5%') }}>
+
+        {/* Profile card with avatar */}
+        <View style={styles.profileCard}>
+          <View style={styles.avatarRing}>
+            <Avatar
+              source={profile.avatar}
+              name={profile.name}
+              size={wp('28%')}
+              backgroundColor="#38BDF8"
+            />
+          </View>
+          <Text style={styles.profileName}>{profile.name}</Text>
+          <Text style={styles.profileClass}>{profile.classId}</Text>
+
+          <View style={styles.profileMeta}>
+            <View style={styles.metaPill}>
+              <Text style={styles.metaPillText}>Roll #{profile.roll}</Text>
+            </View>
+            <View style={[
+              styles.metaPill,
+              { backgroundColor: profile.gender === 'Male' ? '#DBEAFE' : '#FCE7F3' },
+            ]}>
+              <Text style={[
+                styles.metaPillText,
+                { color: profile.gender === 'Male' ? '#2563EB' : '#DB2777' },
+              ]}>
+                {profile.gender === 'Male' ? '♂' : '♀'} {profile.gender}
+              </Text>
+            </View>
+            {classPosition.rank !== null && (
+              <View style={[styles.metaPill, { backgroundColor: '#FEF3C7' }]}>
+                <Award size={wp('3.4%')} color="#D97706" />
+                <Text style={[styles.metaPillText, { color: '#D97706', marginLeft: wp('1%') }]}>
+                  {ordinal(classPosition.rank)} of {classPosition.total}
                 </Text>
               </View>
-            </View>
-
-            <View style={styles.statsRow}>
-              <View style={styles.statCard}>
-                <Text style={styles.statNum}>{attendPct}%</Text>
-                <Text style={styles.statLabel}>Attendance</Text>
-              </View>
-              <View style={styles.statDivider} />
-              <View style={styles.statCard}>
-                <Text style={styles.statNum}>{overallAvg > 0 ? `${overallAvg}%` : '—'}</Text>
-                <Text style={styles.statLabel}>Avg Grade</Text>
-              </View>
-              <View style={styles.statDivider} />
-              <View style={styles.statCard}>
-                <Text style={styles.statNum}>{profile.age}</Text>
-                <Text style={styles.statLabel}>Age</Text>
-              </View>
-            </View>
+            )}
           </View>
-        </LinearGradient>
+        </View>
 
-        {/* ── Personal Details ── */}
+        {/* Stats card */}
+        <View style={styles.statsCard}>
+          <View style={styles.statItem}>
+            <Text style={styles.statNum}>
+              {classPosition.rank !== null ? ordinal(classPosition.rank) : '—'}
+            </Text>
+            <Text style={styles.statLabel}>Position</Text>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.statItem}>
+            <Text style={styles.statNum}>{attendPct}%</Text>
+            <Text style={styles.statLabel}>Attendance</Text>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.statItem}>
+            <Text style={styles.statNum}>{overallAvg > 0 ? `${overallAvg}%` : '—'}</Text>
+            <Text style={styles.statLabel}>Avg Grade</Text>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.statItem}>
+            <Text style={styles.statNum}>{profile.age}</Text>
+            <Text style={styles.statLabel}>Age</Text>
+          </View>
+        </View>
+
+        {/* Personal Details */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Personal Information</Text>
-          <Card style={styles.detailCard}>
-            <DetailRow icon={<Calendar size={wp('4.5%')} color="#059669" />} label="Date of Birth" value={profile.dob} />
+          <View style={styles.detailCard}>
+            <DetailRow icon={<Calendar size={wp('4.5%')} color="#0369A1" />} label="Date of Birth" value={profile.dob} />
             <DetailRow icon={<Droplet size={wp('4.5%')} color="#EF4444" />} label="Blood Group" value={profile.bloodGroup} />
             <DetailRow icon={<BookOpen size={wp('4.5%')} color="#3B82F6" />} label="Religion" value={profile.religion} />
             <DetailRow icon={<Heart size={wp('4.5%')} color="#8B5CF6" />} label="NHIS Number" value={profile.nhisNumber} />
             <DetailRow icon={<User size={wp('4.5%')} color="#F59E0B" />} label="Admission Year" value={profile.admissionYear} last />
-          </Card>
+          </View>
         </View>
 
-        {/* ── Address ── */}
+        {/* Address */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Address</Text>
-          <Card style={styles.detailCard}>
+          <View style={styles.detailCard}>
             <View style={styles.addressRow}>
-              <MapPin size={wp('4.5%')} color="#059669" />
+              <MapPin size={wp('4.5%')} color="#0369A1" />
               <Text style={styles.addressText}>{profile.address}</Text>
             </View>
-          </Card>
+          </View>
         </View>
 
-        {/* ── Guardian ── */}
+        {/* Guardian */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Guardian / Parent</Text>
-          <Card style={styles.detailCard}>
-            <DetailRow icon={<User size={wp('4.5%')} color="#059669" />} label="Name" value={profile.guardianName} />
+          <View style={styles.detailCard}>
+            <DetailRow icon={<User size={wp('4.5%')} color="#0369A1" />} label="Name" value={profile.guardianName} />
             <DetailRow icon={<Heart size={wp('4.5%')} color="#8B5CF6" />} label="Relation" value={profile.guardianRelation} />
             <DetailRow icon={<Phone size={wp('4.5%')} color="#3B82F6" />} label="Phone" value={profile.guardianPhone} last />
-          </Card>
-          <TouchableOpacity style={styles.callBtn} onPress={callGuardian}>
-            <Phone size={wp('4.5%')} color="#FFFFFF" />
-            <Text style={styles.callBtnText}>Call {profile.guardianName}</Text>
+          </View>
+          <TouchableOpacity style={styles.callBtn} onPress={callGuardian} activeOpacity={0.85}>
+            <LinearGradient colors={['#7DD3FC', '#38BDF8'] as const} style={styles.callBtnInner}>
+              <Phone size={wp('4.5%')} color="#FFFFFF" />
+              <Text style={styles.callBtnText}>Call {profile.guardianName}</Text>
+            </LinearGradient>
           </TouchableOpacity>
         </View>
 
-        {/* ── Attendance Summary ── */}
+        {/* Attendance */}
         <View style={styles.section}>
-          <View style={styles.sectionRow}>
-            <Text style={styles.sectionTitle}>Attendance</Text>
+          <View style={styles.sectionHeaderRow}>
+            <Text style={[styles.sectionTitle, { marginBottom: 0 }]}>Attendance</Text>
             <View style={styles.termTabs}>
               {TERMS.map(t => (
                 <TouchableOpacity
@@ -204,7 +278,7 @@ export default function StudentProfileScreen() {
           </View>
 
           {studentAttendance ? (
-            <Card style={styles.attendCard}>
+            <View style={styles.attendCard}>
               <View style={styles.attendStats}>
                 <View style={styles.attendStat}>
                   <Text style={[styles.attendNum, { color: '#059669' }]}>{studentAttendance.present}</Text>
@@ -224,7 +298,6 @@ export default function StudentProfileScreen() {
                 </View>
               </View>
 
-              {/* Progress bar */}
               <View style={styles.attendBarWrap}>
                 <View style={styles.attendBar}>
                   <View style={[styles.attendFill, { width: `${attendPct}%`, backgroundColor: attendPct >= 80 ? '#059669' : attendPct >= 60 ? '#F59E0B' : '#EF4444' }]} />
@@ -234,39 +307,33 @@ export default function StudentProfileScreen() {
                   { color: attendPct >= 80 ? '#059669' : attendPct >= 60 ? '#F59E0B' : '#EF4444' },
                 ]}>{attendPct}%</Text>
               </View>
-            </Card>
+            </View>
           ) : (
-            <Card style={styles.attendCard}>
+            <View style={styles.attendCard}>
               <Text style={styles.noDataText}>No attendance data for Term {selectedTerm}</Text>
-            </Card>
+            </View>
           )}
         </View>
 
-        {/* ── Grades ── */}
+        {/* Grades */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Grades — Term {CURRENT_TERM}</Text>
 
-          {/* Assignment type tabs */}
-          <View style={styles.gradeTabBar}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.gradeTabScroll}>
-              {ASSIGNMENT_TYPES.map(t => (
-                <TouchableOpacity
-                  key={t}
-                  style={[styles.gradeTab, selectedAssignment === t && styles.gradeTabActive]}
-                  onPress={() => setSelectedAssignment(t)}
-                >
-                  <Text style={[styles.gradeTabText, selectedAssignment === t && styles.gradeTabTextActive]}>{t}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </View>
+          {/* Assignment dropdown filter */}
+          <FormDropdown
+            placeholder="Assignment"
+            value={selectedAssignment}
+            options={ASSIGNMENT_TYPES as unknown as string[]}
+            open={assignmentOpen}
+            onToggle={() => setAssignmentOpen(o => !o)}
+            onSelect={v => { setSelectedAssignment(v); setAssignmentOpen(false); }}
+          />
 
-          {/* Per-subject rows for selected assignment */}
           <Text style={styles.gradeSubSectionTitle}>{selectedAssignment} Scores</Text>
-          {subjectScores.map(({ subj, score, n, grade }, idx) => {
+          {subjectScores.map(({ subj, n, grade }, idx) => {
             const cfg = grade ? (gradeConfig[grade] ?? gradeConfig['N/A']) : gradeConfig['N/A'];
             return (
-              <Card key={subj} style={styles.subjectRow}>
+              <View key={subj} style={styles.subjectRow}>
                 <View style={styles.subjectNum}>
                   <Text style={styles.subjectNumText}>{idx + 1}</Text>
                 </View>
@@ -290,7 +357,7 @@ export default function StudentProfileScreen() {
                 <View style={[styles.gradeBadge, { backgroundColor: cfg.bg }]}>
                   <Text style={[styles.gradeText, { color: cfg.text }]}>{grade ?? '—'}</Text>
                 </View>
-              </Card>
+              </View>
             );
           })}
 
@@ -303,6 +370,7 @@ export default function StudentProfileScreen() {
                 <TouchableOpacity
                   key={asgn}
                   onPress={() => setSelectedAssignment(asgn)}
+                  activeOpacity={0.85}
                   style={[styles.overviewRow, selectedAssignment === asgn && styles.overviewRowActive]}
                 >
                   <View style={styles.overviewDot} />
@@ -321,6 +389,7 @@ export default function StudentProfileScreen() {
 
           <TouchableOpacity
             style={styles.viewGradesBtn}
+            activeOpacity={0.85}
             onPress={() => router.push({
               pathname: '/(teacher)/student-grades' as any,
               params: {
@@ -332,12 +401,10 @@ export default function StudentProfileScreen() {
               },
             })}
           >
-            <ClipboardList size={wp('4.5%')} color="#059669" />
+            <ClipboardList size={wp('4.5%')} color="#0369A1" />
             <Text style={styles.viewGradesBtnText}>Edit Grades in Gradebook</Text>
           </TouchableOpacity>
         </View>
-
-        <View style={{ height: hp('4%') }} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -357,47 +424,140 @@ function DetailRow({
   );
 }
 
+function FormDropdown({ placeholder, value, options, open, onToggle, onSelect }: {
+  placeholder: string;
+  value: string;
+  options: string[];
+  open: boolean;
+  onToggle: () => void;
+  onSelect: (v: string) => void;
+}) {
+  return (
+    <View>
+      <TouchableOpacity style={styles.dropdownBtn} activeOpacity={0.8} onPress={onToggle}>
+        <Text style={[styles.dropdownText, !value && styles.dropdownPlaceholder]}>
+          {value || placeholder}
+        </Text>
+        {open
+          ? <ChevronUp   size={wp('4.5%')} color="#6B7280" />
+          : <ChevronDown size={wp('4.5%')} color="#6B7280" />}
+      </TouchableOpacity>
+      {open && (
+        <View style={styles.dropdownMenu}>
+          {options.map(opt => {
+            const selected = opt === value;
+            return (
+              <TouchableOpacity
+                key={opt}
+                style={[styles.dropdownItem, selected && styles.dropdownItemActive]}
+                onPress={() => onSelect(opt)}
+              >
+                <Text style={[styles.dropdownItemText, selected && styles.dropdownItemTextActive]}>
+                  {opt}
+                </Text>
+                {selected && <Check size={wp('4%')} color="#38BDF8" />}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      )}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F0FDF4' },
+  container: { flex: 1, backgroundColor: '#F1F5F9' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: hp('1%') },
   errorText: { fontSize: wp('4%'), color: '#6B7280' },
-  backLink: { fontSize: wp('3.8%'), color: '#059669', fontWeight: '600' },
+  backLink: { fontSize: wp('3.8%'), color: '#0369A1', fontWeight: '600' },
 
-  header: { paddingHorizontal: wp('5%'), paddingTop: hp('2%'), paddingBottom: hp('3%') },
-  headerTop: { flexDirection: 'row', alignItems: 'center', gap: wp('3%'), marginBottom: hp('2%') },
-  backBtn: {
-    width: wp('9%'), height: wp('9%'), borderRadius: wp('4.5%'),
-    backgroundColor: 'rgba(255,255,255,0.2)', justifyContent: 'center', alignItems: 'center',
+  /* Header */
+  header: {
+    paddingHorizontal: wp('4%'),
+    paddingTop: hp('1.5%'),
+    paddingBottom: hp('3%'),
+    borderBottomLeftRadius: wp('5%'),
+    borderBottomRightRadius: wp('5%'),
   },
-  headerTitle: { fontSize: wp('5.5%'), fontWeight: 'bold', color: '#FFFFFF' },
-  headerSub:   { fontSize: wp('3.2%'), color: 'rgba(255,255,255,0.85)', marginTop: hp('0.3%') },
+  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  iconCircle: {
+    width: wp('11%'), height: wp('11%'), borderRadius: wp('5.5%'),
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    justifyContent: 'center', alignItems: 'center',
+  },
+  headerTitle: { fontSize: wp('5%'), color: '#FFFFFF', fontWeight: '500' },
+  mailWrap: { position: 'relative', padding: wp('1%') },
+  mailBadge: {
+    position: 'absolute', top: 0, right: 0,
+    minWidth: wp('4.5%'), height: wp('4.5%'), borderRadius: wp('2.25%'),
+    backgroundColor: '#EF4444',
+    justifyContent: 'center', alignItems: 'center', paddingHorizontal: wp('1%'),
+  },
+  mailBadgeText: { fontSize: wp('2.5%'), color: '#FFFFFF', fontWeight: '700' },
 
-  avatarSection: { alignItems: 'center', gap: hp('1%') },
-  profileName:   { fontSize: wp('5.5%'), fontWeight: 'bold', color: '#FFFFFF', marginTop: hp('0.5%') },
-  profileMeta:   { flexDirection: 'row', gap: wp('2%') },
+  /* Profile card */
+  profileCard: {
+    alignItems: 'center',
+    marginHorizontal: wp('4%'),
+    marginTop: -hp('2%'),
+    backgroundColor: '#FFFFFF',
+    borderRadius: wp('5%'),
+    paddingVertical: hp('2.5%'),
+    paddingHorizontal: wp('4%'),
+    shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08, shadowRadius: 8, elevation: 3,
+  },
+  avatarRing: {
+    borderWidth: 3, borderColor: '#38BDF8',
+    borderRadius: wp('16%'),
+    padding: wp('1%'),
+  },
+  profileName: {
+    fontSize: wp('5%'), fontWeight: '800', color: '#1F2937',
+    marginTop: hp('1.2%'),
+  },
+  profileClass: { fontSize: wp('3.5%'), color: '#6B7280', marginTop: hp('0.3%') },
+  profileMeta: {
+    flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center',
+    gap: wp('2%'), marginTop: hp('1.2%'),
+  },
   metaPill: {
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    paddingHorizontal: wp('3%'), paddingVertical: hp('0.3%'), borderRadius: wp('3%'),
+    flexDirection: 'row', alignItems: 'center',
+    backgroundColor: '#E0F2FE',
+    paddingHorizontal: wp('3%'), paddingVertical: hp('0.5%'),
+    borderRadius: wp('3%'),
   },
-  metaPillText: { fontSize: wp('3%'), color: '#FFFFFF', fontWeight: '600' },
+  metaPillText: { fontSize: wp('3%'), color: '#0369A1', fontWeight: '700' },
 
-  statsRow: {
-    flexDirection: 'row', alignItems: 'center', width: '100%',
-    backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: wp('3%'),
-    paddingVertical: hp('1.5%'), marginTop: hp('1%'),
+  /* Stats card */
+  statsCard: {
+    flexDirection: 'row', alignItems: 'center',
+    marginHorizontal: wp('4%'), marginTop: hp('1.5%'),
+    backgroundColor: '#FFFFFF', borderRadius: wp('4%'),
+    paddingVertical: hp('1.8%'),
+    borderWidth: 1, borderColor: '#E5E7EB',
+    shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05, shadowRadius: 4, elevation: 1,
   },
-  statCard:    { flex: 1, alignItems: 'center' },
-  statDivider: { width: 1, height: hp('4%'), backgroundColor: 'rgba(255,255,255,0.3)' },
-  statNum:     { fontSize: wp('5%'), fontWeight: 'bold', color: '#FFFFFF' },
-  statLabel:   { fontSize: wp('2.8%'), color: 'rgba(255,255,255,0.85)', marginTop: hp('0.2%') },
+  statItem: { flex: 1, alignItems: 'center', paddingHorizontal: wp('1%') },
+  statDivider: { width: 1, height: hp('4%'), backgroundColor: '#E5E7EB' },
+  statNum: { fontSize: wp('4.2%'), fontWeight: '800', color: '#0369A1' },
+  statLabel: { fontSize: wp('2.6%'), color: '#6B7280', marginTop: hp('0.3%'), fontWeight: '600' },
 
-  section:      { paddingHorizontal: wp('4%'), paddingTop: hp('2%') },
-  sectionRow:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: hp('1%') },
+  /* Section */
+  section: { paddingHorizontal: wp('4%'), paddingTop: hp('2.5%') },
+  sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: hp('1%') },
   sectionTitle: { fontSize: wp('4%'), fontWeight: '700', color: '#1F2937', marginBottom: hp('1%') },
 
-  detailCard: { padding: 0 },
+  /* Detail card */
+  detailCard: {
+    backgroundColor: '#FFFFFF', borderRadius: wp('4%'),
+    overflow: 'hidden',
+    shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04, shadowRadius: 3, elevation: 1,
+  },
   detailRow: { flexDirection: 'row', alignItems: 'center', gap: wp('3%'), paddingHorizontal: wp('4%'), paddingVertical: hp('1.5%') },
-  detailRowBorder: { borderBottomWidth: 1, borderBottomColor: '#F0FDF4' },
+  detailRowBorder: { borderBottomWidth: 1, borderBottomColor: '#F3F4F6' },
   detailIcon: { width: wp('8%'), alignItems: 'center' },
   detailLabel: { fontSize: wp('2.8%'), color: '#9CA3AF', marginBottom: hp('0.2%') },
   detailValue: { fontSize: wp('3.8%'), fontWeight: '600', color: '#1F2937' },
@@ -405,27 +565,35 @@ const styles = StyleSheet.create({
   addressRow: { flexDirection: 'row', alignItems: 'flex-start', gap: wp('3%'), paddingHorizontal: wp('4%'), paddingVertical: hp('1.5%') },
   addressText: { flex: 1, fontSize: wp('3.8%'), color: '#1F2937', fontWeight: '500', lineHeight: wp('5.5%') },
 
-  callBtn: {
+  /* Call button */
+  callBtn: { marginTop: hp('1.2%'), borderRadius: wp('3%'), overflow: 'hidden' },
+  callBtnInner: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: wp('2%'),
-    backgroundColor: '#059669', borderRadius: wp('3%'),
-    paddingVertical: hp('1.5%'), marginTop: hp('1%'),
+    paddingVertical: hp('1.5%'),
   },
   callBtnText: { fontSize: wp('4%'), fontWeight: '700', color: '#FFFFFF' },
 
+  /* Term tabs */
   termTabs: { flexDirection: 'row', gap: wp('1.5%') },
   termTab: {
     paddingHorizontal: wp('3%'), paddingVertical: hp('0.4%'),
     borderRadius: wp('3%'), backgroundColor: '#FFFFFF',
-    borderWidth: 1, borderColor: '#D1FAE5',
+    borderWidth: 1, borderColor: '#E0F2FE',
   },
-  termTabActive:     { backgroundColor: '#059669', borderColor: '#059669' },
+  termTabActive:     { backgroundColor: '#38BDF8', borderColor: '#38BDF8' },
   termTabText:       { fontSize: wp('3.2%'), color: '#374151', fontWeight: '600' },
   termTabTextActive: { color: '#FFFFFF' },
 
-  attendCard: { padding: hp('2%') },
+  /* Attendance card */
+  attendCard: {
+    backgroundColor: '#FFFFFF', borderRadius: wp('4%'),
+    padding: hp('1.8%'),
+    shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04, shadowRadius: 3, elevation: 1,
+  },
   attendStats: { flexDirection: 'row', justifyContent: 'space-around', marginBottom: hp('1.5%') },
   attendStat:  { alignItems: 'center' },
-  attendNum:   { fontSize: wp('5%'), fontWeight: 'bold' },
+  attendNum:   { fontSize: wp('5%'), fontWeight: '800' },
   attendLabel: { fontSize: wp('2.8%'), color: '#6B7280', marginTop: hp('0.2%') },
   attendBarWrap: { flexDirection: 'row', alignItems: 'center', gap: wp('2%') },
   attendBar: { flex: 1, height: hp('1%'), backgroundColor: '#E5E7EB', borderRadius: wp('2%'), overflow: 'hidden' },
@@ -433,25 +601,45 @@ const styles = StyleSheet.create({
   attendPct:  { fontSize: wp('3.5%'), fontWeight: '700', minWidth: wp('10%'), textAlign: 'right' },
   noDataText: { fontSize: wp('3.8%'), color: '#9CA3AF', textAlign: 'center', paddingVertical: hp('1%') },
 
-  /* Grade tabs */
-  gradeTabBar: { backgroundColor: '#FFFFFF', borderRadius: wp('3%'), marginBottom: hp('1.5%'), borderWidth: 1, borderColor: '#E5E7EB' },
-  gradeTabScroll: { flexDirection: 'row', paddingHorizontal: wp('2%'), gap: wp('1%') },
-  gradeTab: {
-    paddingHorizontal: wp('3.5%'), paddingVertical: hp('1.3%'),
-    borderBottomWidth: 2, borderBottomColor: 'transparent',
+  /* Dropdown */
+  dropdownBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    backgroundColor: '#FFFFFF', borderRadius: wp('8%'),
+    borderWidth: 1, borderColor: '#E5E7EB',
+    paddingHorizontal: wp('5%'), paddingVertical: hp('1.4%'),
   },
-  gradeTabActive:     { borderBottomColor: '#059669' },
-  gradeTabText:       { fontSize: wp('3.3%'), color: '#6B7280', fontWeight: '500' },
-  gradeTabTextActive: { color: '#059669', fontWeight: '700' },
-  gradeSubSectionTitle: { fontSize: wp('3.8%'), fontWeight: '700', color: '#1F2937', marginBottom: hp('1%') },
+  dropdownText: { fontSize: wp('3.9%'), color: '#1F2937', fontWeight: '600' },
+  dropdownPlaceholder: { color: '#9CA3AF', fontWeight: '400' },
+  dropdownMenu: {
+    backgroundColor: '#FFFFFF', borderRadius: wp('3%'),
+    borderWidth: 1, borderColor: '#E5E7EB',
+    marginTop: hp('0.5%'), paddingVertical: hp('0.5%'),
+    shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06, shadowRadius: 6, elevation: 3,
+  },
+  dropdownItem: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: wp('5%'), paddingVertical: hp('1.2%'),
+  },
+  dropdownItemActive: { backgroundColor: '#E0F2FE' },
+  dropdownItemText: { fontSize: wp('3.7%'), color: '#1F2937' },
+  dropdownItemTextActive: { color: '#0369A1', fontWeight: '700' },
+
+  gradeSubSectionTitle: { fontSize: wp('3.8%'), fontWeight: '700', color: '#1F2937', marginTop: hp('2%'), marginBottom: hp('1%') },
 
   /* Subject rows */
-  subjectRow: { flexDirection: 'row', alignItems: 'center', marginBottom: hp('1%'), padding: hp('1.5%'), gap: wp('3%') },
+  subjectRow: {
+    flexDirection: 'row', alignItems: 'center', gap: wp('3%'),
+    marginBottom: hp('1%'), padding: hp('1.5%'),
+    backgroundColor: '#FFFFFF', borderRadius: wp('3.5%'),
+    shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04, shadowRadius: 3, elevation: 1,
+  },
   subjectNum: {
     width: wp('8%'), height: wp('8%'), borderRadius: wp('4%'),
-    backgroundColor: '#D1FAE5', justifyContent: 'center', alignItems: 'center', flexShrink: 0,
+    backgroundColor: '#E0F2FE', justifyContent: 'center', alignItems: 'center', flexShrink: 0,
   },
-  subjectNumText: { fontSize: wp('3.5%'), fontWeight: '800', color: '#059669' },
+  subjectNumText: { fontSize: wp('3.5%'), fontWeight: '800', color: '#0369A1' },
   subjectInfo: { flex: 1 },
   subjectName: { fontSize: wp('3.8%'), fontWeight: '600', color: '#1F2937', marginBottom: hp('0.4%') },
   progressBar: { height: hp('0.5%'), backgroundColor: '#E5E7EB', borderRadius: wp('2%'), overflow: 'hidden' },
@@ -464,21 +652,21 @@ const styles = StyleSheet.create({
     fontSize: wp('4%'), fontWeight: '700', color: '#9CA3AF',
     backgroundColor: '#F9FAFB',
   },
-  scoreValueFilled: { borderColor: '#059669', backgroundColor: '#F0FDF4', color: '#1F2937' },
+  scoreValueFilled: { borderColor: '#38BDF8', backgroundColor: '#F0F9FF', color: '#0369A1' },
   scoreMax: { fontSize: wp('3%'), color: '#9CA3AF', marginLeft: wp('1%') },
   gradeBadge: { paddingHorizontal: wp('2.5%'), paddingVertical: hp('0.3%'), borderRadius: wp('2%'), minWidth: wp('12%'), alignItems: 'center' },
   gradeText:  { fontSize: wp('3.2%'), fontWeight: '800' },
 
   /* Overview */
-  overviewSection: { marginTop: hp('2%'), marginBottom: hp('1%') },
+  overviewSection: { marginTop: hp('1.5%'), marginBottom: hp('1%') },
   overviewRow: {
     flexDirection: 'row', alignItems: 'center', gap: wp('3%'),
     backgroundColor: '#FFFFFF', borderRadius: wp('3%'),
     padding: hp('1.4%'), marginBottom: hp('0.8%'),
     borderWidth: 1, borderColor: '#F3F4F6',
   },
-  overviewRowActive: { borderColor: '#059669', backgroundColor: '#F0FDF4' },
-  overviewDot: { width: wp('2.5%'), height: wp('2.5%'), borderRadius: wp('1.25%'), backgroundColor: '#059669' },
+  overviewRowActive: { borderColor: '#38BDF8', backgroundColor: '#F0F9FF' },
+  overviewDot: { width: wp('2.5%'), height: wp('2.5%'), borderRadius: wp('1.25%'), backgroundColor: '#38BDF8' },
   overviewLabel: { flex: 1, fontSize: wp('3.8%'), fontWeight: '600', color: '#374151' },
   overviewRight: { flexDirection: 'row', alignItems: 'center', gap: wp('2%') },
   overviewScore: { fontSize: wp('3.8%'), fontWeight: '700', color: '#1F2937' },
@@ -487,8 +675,8 @@ const styles = StyleSheet.create({
 
   viewGradesBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: wp('2%'),
-    backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#059669',
-    borderRadius: wp('3%'), paddingVertical: hp('1.5%'), marginTop: hp('1%'),
+    backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: '#38BDF8',
+    borderRadius: wp('3%'), paddingVertical: hp('1.5%'), marginTop: hp('1.5%'),
   },
-  viewGradesBtnText: { fontSize: wp('4%'), fontWeight: '700', color: '#059669' },
+  viewGradesBtnText: { fontSize: wp('4%'), fontWeight: '700', color: '#0369A1' },
 });

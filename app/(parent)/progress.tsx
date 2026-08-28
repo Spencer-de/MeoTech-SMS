@@ -2,8 +2,9 @@ import { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
 import { heightPercentageToDP as hp, widthPercentageToDP as wp } from 'react-native-responsive-screen';
-import { TrendingUp, TrendingDown, Star, Award, BookOpen } from 'lucide-react-native';
+import { Home, TrendingUp, TrendingDown, Star, Award, BookOpen } from 'lucide-react-native';
 import { Card } from '../../components/ui/Card';
 import {
   getChildren, getActiveChild, setActiveChild, subscribe,
@@ -25,6 +26,9 @@ export default function ProgressScreen() {
 
         {/* ── Gradient Header ── */}
         <LinearGradient colors={['#DC2626', '#B91C1C'] as const} style={styles.header}>
+          <TouchableOpacity style={styles.backBtn} onPress={() => router.push('/(parent)')} activeOpacity={0.8}>
+            <Home size={wp('5%')} color="#FFFFFF" />
+          </TouchableOpacity>
           <View style={styles.headerIconWrap}>
             <BookOpen size={wp('6%')} color="#FFFFFF" />
           </View>
@@ -126,6 +130,12 @@ export default function ProgressScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#FEF2F2' },
+  backBtn: {
+    position: 'absolute', top: hp('2%'), left: wp('4%'),
+    width: wp('10%'), height: wp('10%'), borderRadius: wp('5%'),
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    justifyContent: 'center', alignItems: 'center', zIndex: 10,
+  },
 
   header: { paddingHorizontal: wp('5%'), paddingTop: hp('2%'), paddingBottom: hp('3.5%'), alignItems: 'center' },
   headerIconWrap: {

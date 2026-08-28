@@ -1,176 +1,160 @@
-import { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { useState, useEffect, useCallback } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { heightPercentageToDP as hp, widthPercentageToDP as wp } from 'react-native-responsive-screen';
 import {
-  Bell, Star, CheckCircle2, BookOpen, FileText,
-  StickyNote, TrendingUp, Calendar, MessageCircle,
-  Clock, ChevronRight, Flame,
+  Settings, Mail,
+  Users, Award, Clock, AlertCircle, Trophy, BookMarked,
+  ClipboardCheck, FileText, Edit3, Files, CalendarDays, Apple,
+  User,
 } from 'lucide-react-native';
-import { Card } from '../../components/ui/Card';
-import { Avatar } from '../../components/ui/Avatar';
+import { getCurrentAndNext } from '../../data/studentSchedule';
+import { getProfile, subscribe } from '../../data/studentProfile';
 
-const todayClasses = [
-  { time: '08:00', end: '09:30', subject: 'Mathematics', room: 'Room 101', teacher: 'Mr. Smith', color: '#8B5CF6' },
-  { time: '10:00', end: '11:30', subject: 'Physics',     room: 'Room 203', teacher: 'Ms. Lee',   color: '#3B82F6' },
-  { time: '13:00', end: '14:30', subject: 'English',     room: 'Room 305', teacher: 'Mrs. Adams', color: '#10B981' },
+type Route =
+  | '/(student)/assignments'
+  | '/(student)/grades'
+  | '/(student)/schedule'
+  | '/(student)/profile'
+  | '/(student)/messages'
+  | '/(student)/notifications'
+  | '/(student)/notes'
+  | '/(student)/behaviour'
+  | '/(student)/attendance'
+  | '/(student)/update-information'
+  | '/(student)/clubs'
+  | '/(student)/exams'
+  | '/(student)/calendar'
+  | '/(student)/documents'
+  | '/(student)/catering';
+
+// Pulled live from the shared schedule so it stays in sync with /(student)/schedule
+const timetable = getCurrentAndNext().map(t => ({
+  state: t.state,
+  subject: t.entry.subject,
+  time: `${t.entry.start} - ${t.entry.end}h`,
+  room: `${t.entry.room} /`,
+  teacher: t.entry.teacher,
+  stateColor: t.state === 'Now' ? '#10B981' : '#6B7280',
+}));
+
+const tiles: { label: string; icon: any; color: string; route: Route }[] = [
+  { label: 'Clubs',              icon: Users,          color: '#F59E0B', route: '/(student)/clubs'         },
+  { label: 'Exams',              icon: Award,          color: '#3B82F6', route: '/(student)/exams'         },
+  { label: 'Timetable',          icon: Clock,          color: '#F87171', route: '/(student)/schedule'      },
+  { label: 'Behaviour',          icon: AlertCircle,    color: '#A855F7', route: '/(student)/behaviour'     },
+  { label: 'My Grades',          icon: Trophy,         color: '#60A5FA', route: '/(student)/grades'        },
+  { label: 'Assignment',         icon: BookMarked,     color: '#EC4899', route: '/(student)/assignments'   },
+  { label: 'Attendance',         icon: ClipboardCheck, color: '#F59E0B', route: '/(student)/attendance'    },
+  { label: 'Notifications',      icon: FileText,       color: '#3B82F6', route: '/(student)/notifications' },
+  { label: 'Update Information', icon: Edit3,          color: '#8B5CF6', route: '/(student)/update-information' },
+  { label: 'Documents',          icon: Files,          color: '#EF4444', route: '/(student)/documents'     },
+  { label: 'Calendar',           icon: CalendarDays,   color: '#14B8A6', route: '/(student)/calendar'      },
+  { label: 'Catering',           icon: Apple,          color: '#10B981', route: '/(student)/catering'      },
+  { label: 'Account Info',       icon: User,           color: '#8B5CF6', route: '/(student)/profile'       },
 ];
-
-const recentAssignments = [
-  { subject: 'Mathematics', title: 'Calculus Problem Set 4', due: 'Apr 22', status: 'Pending',   color: '#8B5CF6' },
-  { subject: 'Physics',     title: 'Wave Motion Lab Report', due: 'Apr 23', status: 'Submitted', color: '#3B82F6' },
-  { subject: 'English',     title: 'Essay: Modern Literature', due: 'Apr 25', status: 'Pending', color: '#10B981' },
-];
-
-const quickActions = [
-  { label: 'Notes',    icon: StickyNote,    color: '#8B5CF6', bg: '#EDE9FE', route: '/(student)/notes'     },
-  { label: 'Grades',  icon: TrendingUp,    color: '#10B981', bg: '#D1FAE5', route: '/(student)/grades'    },
-  { label: 'Schedule',icon: Calendar,      color: '#F59E0B', bg: '#FEF3C7', route: '/(student)/schedule'  },
-  { label: 'Messages',icon: MessageCircle, color: '#3B82F6', bg: '#DBEAFE', route: '/(student)/messages'  },
-];
-
-const stats = [
-  { icon: Star,         label: 'GPA',         value: '3.8',      sub: 'out of 4.0', color: '#8B5CF6', bg: '#EDE9FE' },
-  { icon: CheckCircle2, label: 'Attendance',   value: '95%',      sub: 'This term',  color: '#10B981', bg: '#D1FAE5' },
-  { icon: BookOpen,     label: 'Assignments',  value: '5 Due',    sub: '3 this week',color: '#F59E0B', bg: '#FEF3C7' },
-  { icon: FileText,     label: 'Exams',        value: '2',        sub: 'Upcoming',   color: '#EF4444', bg: '#FEE2E2' },
-];
-
-function getGreeting() {
-  const h = new Date().getHours();
-  if (h < 12) return 'Good Morning';
-  if (h < 17) return 'Good Afternoon';
-  return 'Good Evening';
-}
 
 export default function StudentDashboard() {
-  const [notifCount] = useState(3);
+  const unread = 1;
+  const [user, setUser] = useState(getProfile());
+  const refresh = useCallback(() => setUser(getProfile()), []);
+  useEffect(() => subscribe(refresh), [refresh]);
+
+  const initials = user.name
+    .split(' ').map(w => w[0]).filter(Boolean).slice(0, 2).join('').toUpperCase() || '?';
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: hp('3%') }}>
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: hp('4%') }}>
 
-        {/* ── Header ── */}
-        <LinearGradient colors={['#8B5CF6', '#6D28D9'] as const} style={styles.header}>
-          {/* Top Row */}
+        {/* Header */}
+        <LinearGradient colors={['#7C8DD3', '#5C6FBE'] as const} style={styles.header}>
           <View style={styles.headerRow}>
-            <View style={styles.avatarWrap}>
-              <Avatar name="John Doe" size={wp('12%')} backgroundColor="rgba(255,255,255,0.25)" />
-              <View style={styles.onlineDot} />
-            </View>
-            <View style={styles.greetingBlock}>
-              <Text style={styles.greetingSmall}>{getGreeting()} 👋</Text>
-              <Text style={styles.greetingName}>John Doe</Text>
-              <Text style={styles.greetingSub}>Form 3 · Section A</Text>
-            </View>
-            <TouchableOpacity style={styles.bellWrap} onPress={() => router.push('/(student)/notifications')}>
-              <Bell size={wp('5.5%')} color="#FFFFFF" />
-              {notifCount > 0 && (
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>{notifCount}</Text>
+            <TouchableOpacity
+              style={styles.iconCircle}
+              activeOpacity={0.8}
+              onPress={() => router.push('/(student)/profile')}
+            >
+              <Settings size={wp('4.5%')} color="#FFFFFF" />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.avatarWrap}
+              activeOpacity={0.85}
+              onPress={() => router.push('/(student)/profile')}
+            >
+              {user.avatar ? (
+                <Image source={{ uri: user.avatar }} style={styles.avatar} />
+              ) : (
+                <View style={[styles.avatar, styles.avatarFallback]}>
+                  <Text style={styles.avatarInitials}>{initials}</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+
+            <Text style={styles.userName} numberOfLines={1}>{user.name}</Text>
+
+            <View style={{ flex: 1 }} />
+
+            <TouchableOpacity
+              style={styles.mailWrap}
+              activeOpacity={0.8}
+              onPress={() => router.push('/(student)/messages')}
+            >
+              <Mail size={wp('6.5%')} color="#FFFFFF" />
+              {unread > 0 && (
+                <View style={styles.mailBadge}>
+                  <Text style={styles.mailBadgeText}>{unread}</Text>
                 </View>
               )}
             </TouchableOpacity>
           </View>
-
-          {/* Streak Banner */}
-          <View style={styles.streakBanner}>
-            <Flame size={wp('4.5%')} color="#FCD34D" />
-            <Text style={styles.streakText}>7-day learning streak! Keep it up 🎉</Text>
-          </View>
         </LinearGradient>
 
-        {/* ── Stats 2×2 ── */}
-        <View style={styles.statsGrid}>
-          {stats.map((s, i) => (
-            <Card key={i} style={styles.statCard}>
-              <View style={[styles.statIconWrap, { backgroundColor: s.bg }]}>
-                <s.icon size={wp('5.5%')} color={s.color} />
-              </View>
-              <Text style={[styles.statValue, { color: s.color }]}>{s.value}</Text>
-              <Text style={styles.statLabel}>{s.label}</Text>
-              <Text style={styles.statSub}>{s.sub}</Text>
-            </Card>
-          ))}
-        </View>
-
-        {/* ── Quick Actions ── */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Quick Actions</Text>
-          <View style={styles.actionsRow}>
-            {quickActions.map((a, i) => (
-              <TouchableOpacity key={i} style={styles.actionBtn} activeOpacity={0.75} onPress={() => router.push(a.route as any)}>
-                <View style={[styles.actionIcon, { backgroundColor: a.bg }]}>
-                  <a.icon size={wp('6%')} color={a.color} />
+        {/* Timetable */}
+        <View style={styles.timetableSection}>
+          <Text style={styles.timetableHeader}>MY TIMETABLE ({timetable.length})</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ paddingRight: wp('4%') }}
+          >
+            {timetable.map((c, i) => (
+              <TouchableOpacity
+                key={i}
+                style={styles.timetableCard}
+                activeOpacity={0.85}
+                onPress={() => router.push('/(student)/schedule')}
+              >
+                <View style={styles.timetableTopRow}>
+                  <Text style={[styles.timetableState, { color: c.stateColor }]}>{c.state}</Text>
+                  <Text style={styles.timetableTime}>{c.time}</Text>
                 </View>
-                <Text style={styles.actionLabel}>{a.label}</Text>
+                <Text style={styles.timetableSubject}>{c.subject}</Text>
+                <View style={styles.timetableMetaRow}>
+                  <Text style={styles.timetableRoom}>{c.room}</Text>
+                  <Text style={styles.timetableTeacher}>{c.teacher}</Text>
+                </View>
               </TouchableOpacity>
-            ))}
-          </View>
-        </View>
-
-        {/* ── Today's Classes ── */}
-        <View style={styles.section}>
-          <View style={styles.sectionRow}>
-            <Text style={styles.sectionTitle}>Today's Classes</Text>
-            <TouchableOpacity onPress={() => router.push('/(student)/schedule')}>
-              <Text style={styles.seeAll}>See all</Text>
-            </TouchableOpacity>
-          </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.classScroll}>
-            {todayClasses.map((cls, i) => (
-              <View key={i} style={[styles.classCard, { borderTopColor: cls.color }]}>
-                <View style={[styles.classTimePill, { backgroundColor: `${cls.color}18` }]}>
-                  <Clock size={wp('3%')} color={cls.color} />
-                  <Text style={[styles.classTimeText, { color: cls.color }]}>{cls.time}–{cls.end}</Text>
-                </View>
-                <Text style={styles.classSubject}>{cls.subject}</Text>
-                <Text style={styles.classMeta}>{cls.room}</Text>
-                <Text style={styles.classMeta}>{cls.teacher}</Text>
-              </View>
             ))}
           </ScrollView>
         </View>
 
-        {/* ── Recent Assignments ── */}
-        <View style={styles.section}>
-          <View style={styles.sectionRow}>
-            <Text style={styles.sectionTitle}>Recent Assignments</Text>
-            <TouchableOpacity onPress={() => router.push('/(student)/assignments')}>
-              <Text style={styles.seeAll}>See all</Text>
-            </TouchableOpacity>
-          </View>
-          {recentAssignments.map((a, i) => (
+        {/* Tile grid */}
+        <View style={styles.grid}>
+          {tiles.map((t, i) => (
             <TouchableOpacity
               key={i}
-              activeOpacity={0.8}
-              onPress={() => router.push('/(student)/assignments')}
+              style={styles.tile}
+              activeOpacity={0.75}
+              onPress={() => router.push(t.route as any)}
             >
-              <Card style={styles.assignCard}>
-                <View style={[styles.assignAccent, { backgroundColor: a.color }]} />
-                <View style={styles.assignBody}>
-                  <View style={styles.assignTop}>
-                    <Text style={[styles.assignSubject, { color: a.color }]}>{a.subject}</Text>
-                    <View style={[
-                      styles.statusBadge,
-                      { backgroundColor: a.status === 'Pending' ? '#FEF3C7' : '#D1FAE5' },
-                    ]}>
-                      <Text style={[
-                        styles.statusText,
-                        { color: a.status === 'Pending' ? '#D97706' : '#059669' },
-                      ]}>{a.status}</Text>
-                    </View>
-                  </View>
-                  <Text style={styles.assignTitle}>{a.title}</Text>
-                  <View style={styles.assignMeta}>
-                    <Clock size={wp('3%')} color="#9CA3AF" />
-                    <Text style={styles.assignDue}>Due {a.due}</Text>
-                  </View>
-                </View>
-                <ChevronRight size={wp('4.5%')} color="#D1D5DB" />
-              </Card>
+              <View style={[styles.tileCircle, { backgroundColor: t.color }]}>
+                <t.icon size={wp('7%')} color="#FFFFFF" strokeWidth={2.2} />
+              </View>
+              <Text style={styles.tileLabel}>{t.label}</Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -181,94 +165,115 @@ export default function StudentDashboard() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F5F3FF' },
+  container: { flex: 1, backgroundColor: '#F5F6FA' },
 
-  header: { paddingHorizontal: wp('5%'), paddingTop: hp('1.5%'), paddingBottom: hp('3%') },
-  headerRow: { flexDirection: 'row', alignItems: 'center', gap: wp('3%'), marginBottom: hp('1.5%') },
+  header: {
+    paddingHorizontal: wp('4%'),
+    paddingTop: hp('1.5%'),
+    paddingBottom: hp('3%'),
+    borderBottomLeftRadius: wp('6%'),
+    borderBottomRightRadius: wp('6%'),
+  },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: wp('2.5%') },
+
+  iconCircle: {
+    width: wp('9%'),
+    height: wp('9%'),
+    borderRadius: wp('4.5%'),
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
   avatarWrap: { position: 'relative' },
-  onlineDot: {
-    position: 'absolute', bottom: 0, right: 0,
-    width: wp('3%'), height: wp('3%'),
-    borderRadius: wp('1.5%'), backgroundColor: '#4ADE80', borderWidth: 2, borderColor: '#7C3AED',
+  avatar: {
+    width: wp('13%'),
+    height: wp('13%'),
+    borderRadius: wp('6.5%'),
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+    backgroundColor: '#B8D4E8',
   },
-  greetingBlock: { flex: 1 },
-  greetingSmall: { fontSize: wp('3.5%'), color: 'rgba(255,255,255,0.8)' },
-  greetingName: { fontSize: wp('5.5%'), fontWeight: 'bold', color: '#FFFFFF', marginTop: hp('0.2%') },
-  greetingSub: { fontSize: wp('3.2%'), color: 'rgba(255,255,255,0.75)', marginTop: hp('0.2%') },
-  bellWrap: {
-    width: wp('11%'), height: wp('11%'), borderRadius: wp('5.5%'),
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    justifyContent: 'center', alignItems: 'center', position: 'relative',
-  },
-  badge: {
-    position: 'absolute', top: -hp('0.5%'), right: -wp('1%'),
-    backgroundColor: '#EF4444', borderRadius: wp('3%'),
-    minWidth: wp('4.5%'), height: wp('4.5%'),
-    justifyContent: 'center', alignItems: 'center', borderWidth: 1.5, borderColor: '#7C3AED',
-  },
-  badgeText: { fontSize: wp('2.5%'), color: '#FFFFFF', fontWeight: '700' },
+  avatarFallback: { justifyContent: 'center', alignItems: 'center', backgroundColor: '#8B5CF6' },
+  avatarInitials: { fontSize: wp('5%'), color: '#FFFFFF', fontWeight: '700' },
 
-  streakBanner: {
-    flexDirection: 'row', alignItems: 'center', gap: wp('2%'),
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    borderRadius: wp('3%'), paddingHorizontal: wp('3.5%'), paddingVertical: hp('0.8%'),
-  },
-  streakText: { fontSize: wp('3.5%'), color: '#FFFFFF', fontWeight: '600' },
+  userName: { fontSize: wp('5%'), color: '#FFFFFF', fontWeight: '600', marginLeft: wp('1%') },
 
-  statsGrid: {
-    flexDirection: 'row', flexWrap: 'wrap', gap: wp('3%'),
-    paddingHorizontal: wp('4%'), paddingTop: hp('2.5%'),
+  mailWrap: { position: 'relative', padding: wp('1.5%') },
+  mailBadge: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    minWidth: wp('4.5%'),
+    height: wp('4.5%'),
+    borderRadius: wp('2.25%'),
+    backgroundColor: '#EF4444',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: wp('1%'),
   },
-  statCard: { width: '47%', alignItems: 'center', paddingVertical: hp('2%'), gap: hp('0.4%') },
-  statIconWrap: {
-    width: wp('11%'), height: wp('11%'), borderRadius: wp('5.5%'),
-    justifyContent: 'center', alignItems: 'center', marginBottom: hp('0.5%'),
-  },
-  statValue: { fontSize: wp('5.5%'), fontWeight: 'bold' },
-  statLabel: { fontSize: wp('3.5%'), color: '#374151', fontWeight: '600' },
-  statSub: { fontSize: wp('3%'), color: '#9CA3AF' },
+  mailBadgeText: { fontSize: wp('2.6%'), color: '#FFFFFF', fontWeight: '700' },
 
-  section: { paddingHorizontal: wp('4%'), marginTop: hp('2.5%') },
-  sectionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: hp('1.5%') },
-  sectionTitle: { fontSize: wp('4.5%'), fontWeight: '700', color: '#1F2937' },
-  seeAll: { fontSize: wp('3.5%'), color: '#8B5CF6', fontWeight: '600' },
+  timetableSection: {
+    paddingTop: hp('2%'),
+    paddingLeft: wp('4%'),
+    marginBottom: hp('1%'),
+  },
+  timetableHeader: {
+    fontSize: wp('3%'),
+    color: '#9CA3AF',
+    fontWeight: '700',
+    letterSpacing: 1,
+    marginBottom: hp('1%'),
+  },
+  timetableCard: {
+    width: wp('78%'),
+    backgroundColor: '#FFFFFF',
+    borderRadius: wp('3%'),
+    padding: wp('4%'),
+    marginRight: wp('3%'),
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  timetableTopRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: hp('1%') },
+  timetableState: { fontSize: wp('3.6%'), fontWeight: '600' },
+  timetableTime: { fontSize: wp('3.4%'), color: '#9CA3AF' },
+  timetableSubject: { fontSize: wp('6.5%'), color: '#1F2937', fontWeight: '400', marginBottom: hp('0.3%') },
+  timetableMetaRow: { flexDirection: 'row', alignItems: 'center', gap: wp('1.5%'), flexWrap: 'wrap' },
+  timetableRoom: { fontSize: wp('3.6%'), color: '#9CA3AF' },
+  timetableTeacher: { fontSize: wp('3.4%'), color: '#6B7280', fontWeight: '500' },
 
-  actionsRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  actionBtn: { alignItems: 'center', width: '23%' },
-  actionIcon: {
-    width: wp('14%'), height: wp('14%'), borderRadius: wp('4%'),
-    justifyContent: 'center', alignItems: 'center', marginBottom: hp('0.8%'),
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingHorizontal: wp('4%'),
+    paddingTop: hp('2%'),
   },
-  actionLabel: { fontSize: wp('3%'), color: '#374151', fontWeight: '500', textAlign: 'center' },
-
-  classScroll: { marginHorizontal: -wp('1%') },
-  classCard: {
-    width: wp('42%'), marginRight: wp('3%'),
-    backgroundColor: '#FFFFFF', borderRadius: wp('4%'),
-    padding: hp('2%'), borderTopWidth: 3,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06, shadowRadius: 8, elevation: 3,
+  tile: {
+    width: '33.333%',
+    alignItems: 'center',
+    marginBottom: hp('3%'),
   },
-  classTimePill: {
-    flexDirection: 'row', alignItems: 'center', gap: wp('1%'),
-    paddingHorizontal: wp('2%'), paddingVertical: hp('0.4%'),
-    borderRadius: wp('2%'), alignSelf: 'flex-start', marginBottom: hp('1%'),
+  tileCircle: {
+    width: wp('17%'),
+    height: wp('17%'),
+    borderRadius: wp('8.5%'),
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: hp('1%'),
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
   },
-  classTimeText: { fontSize: wp('3%'), fontWeight: '700' },
-  classSubject: { fontSize: wp('4%'), fontWeight: '700', color: '#111827', marginBottom: hp('0.5%') },
-  classMeta: { fontSize: wp('3.2%'), color: '#6B7280' },
-
-  assignCard: {
-    flexDirection: 'row', alignItems: 'center',
-    marginBottom: hp('1.2%'), padding: 0, overflow: 'hidden',
+  tileLabel: {
+    fontSize: wp('3.5%'),
+    color: '#1F2937',
+    fontWeight: '600',
+    textAlign: 'center',
   },
-  assignAccent: { width: wp('1.2%'), alignSelf: 'stretch', borderRadius: 0 },
-  assignBody: { flex: 1, paddingHorizontal: wp('3%'), paddingVertical: hp('1.5%') },
-  assignTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: hp('0.4%') },
-  assignSubject: { fontSize: wp('3%'), fontWeight: '700' },
-  statusBadge: { paddingHorizontal: wp('2%'), paddingVertical: hp('0.2%'), borderRadius: wp('2%') },
-  statusText: { fontSize: wp('2.8%'), fontWeight: '600' },
-  assignTitle: { fontSize: wp('3.8%'), fontWeight: '600', color: '#111827', marginBottom: hp('0.4%') },
-  assignMeta: { flexDirection: 'row', alignItems: 'center', gap: wp('1%') },
-  assignDue: { fontSize: wp('3%'), color: '#9CA3AF' },
 });

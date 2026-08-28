@@ -8,7 +8,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { heightPercentageToDP as hp, widthPercentageToDP as wp } from 'react-native-responsive-screen';
 import {
-  Mail, Phone, MapPin, Settings, Circle as HelpCircle, LogOut,
+  Home, Mail, Phone, MapPin, Settings, Circle as HelpCircle, LogOut,
   Edit2, ChevronRight, Star, CheckCircle, X, Award, Users,
 } from 'lucide-react-native';
 import { Card } from '../../components/ui/Card';
@@ -71,6 +71,9 @@ export default function ParentProfileScreen() {
 
         {/* ── Gradient Header ── */}
         <LinearGradient colors={['#DC2626', '#B91C1C'] as const} style={styles.header}>
+          <TouchableOpacity style={styles.backBtn} onPress={() => router.push('/(parent)')} activeOpacity={0.8}>
+            <Home size={wp('5%')} color="#FFFFFF" />
+          </TouchableOpacity>
           <View style={styles.avatarSection}>
             <View style={styles.avatarWrap}>
               <Avatar name={parent.name} size={wp('22%')} backgroundColor="rgba(255,255,255,0.25)" />
@@ -251,6 +254,12 @@ export default function ParentProfileScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#FEF2F2' },
+  backBtn: {
+    position: 'absolute', top: hp('2%'), left: wp('4%'),
+    width: wp('10%'), height: wp('10%'), borderRadius: wp('5%'),
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    justifyContent: 'center', alignItems: 'center', zIndex: 10,
+  },
 
   header: { paddingHorizontal: wp('5%'), paddingTop: hp('2%'), paddingBottom: hp('7%') },
   avatarSection: { alignItems: 'center' },

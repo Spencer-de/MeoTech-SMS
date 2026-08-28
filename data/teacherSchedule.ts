@@ -152,3 +152,58 @@ export const TIME_SLOTS = [
 ];
 
 export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+
+/** Returns the day key (Mon..Fri) for today; defaults to Mon for weekends. */
+export function getTodayKey(): string {
+  const idx = new Date().getDay(); // 0=Sun..6=Sat
+  return idx >= 1 && idx <= 5 ? DAYS[idx - 1] : 'Mon';
+}
+
+function getNowMinutes(): number {
+  const d = new Date();
+  return d.getHours() * 60 + d.getMinutes();
+}
+
+export type ScheduleStatus = 'ongoing' | 'upcoming' | 'done';
+export function getStatus(start: string, end: string): ScheduleStatus {
+  const now = getNowMinutes();
+  const s = timeToMinutes(start);
+  const e = timeToMinutes(end);
+  if (now >= s && now <= e) return 'ongoing';
+  if (now < s) return 'upcoming';
+  return 'done';
+}
+
+/** Returns the ongoing class (or next upcoming) plus the one after it. */
+export function getCurrentAndNext(): { state: 'Now' | 'Up next'; entry: ClassItem }[] {
+  const today = getTodayKey();
+  const todays = getClasses()
+    .filter(c => c.days.includes(today))
+    .sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
+  if (todays.length === 0) return [];
+
+  const ongoingIdx = todays.findIndex(c => getStatus(c.startTime, c.endTime) === 'ongoing');
+  let firstIdx: number;
+  let firstLabel: 'Now' | 'Up next';
+
+  if (ongoingIdx >= 0) {
+    firstIdx = ongoingIdx;
+    firstLabel = 'Now';
+  } else {
+    const upcomingIdx = todays.findIndex(c => getStatus(c.startTime, c.endTime) === 'upcoming');
+    if (upcomingIdx === -1) {
+      // School day is over — show the last two so the strip is never empty
+      return todays.slice(-2).map(entry => ({ state: 'Up next' as const, entry }));
+    }
+    firstIdx = upcomingIdx;
+    firstLabel = 'Up next';
+  }
+
+  const result: { state: 'Now' | 'Up next'; entry: ClassItem }[] = [
+    { state: firstLabel, entry: todays[firstIdx] },
+  ];
+  if (todays[firstIdx + 1]) {
+    result.push({ state: 'Up next', entry: todays[firstIdx + 1] });
+  }
+  return result;
+}

@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { heightPercentageToDP as hp, widthPercentageToDP as wp } from 'react-native-responsive-screen';
-import { BookOpen, Clock, ChevronRight, AlertCircle, CheckCircle2, Circle } from 'lucide-react-native';
+import { Home, BookOpen, Clock, ChevronRight, AlertCircle, CheckCircle2, Circle } from 'lucide-react-native';
 import { Card } from '../../components/ui/Card';
 
 const FILTERS = ['All', 'Pending', 'Submitted', 'Overdue'];
@@ -108,6 +108,9 @@ export default function AssignmentsScreen() {
     <SafeAreaView style={styles.container}>
       {/* Gradient Header */}
       <LinearGradient colors={['#8B5CF6', '#7C3AED']} style={styles.header}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => router.push('/(student)')}>
+          <Home size={wp('5%')} color="#FFFFFF" />
+        </TouchableOpacity>
         <Text style={styles.headerTitle}>My Assignments</Text>
         <Text style={styles.headerSub}>Track, complete & submit your work</Text>
 
@@ -218,6 +221,16 @@ export default function AssignmentsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F8FAFC' },
+
+  backBtn: {
+    width: wp('11%'),
+    height: wp('11%'),
+    borderRadius: wp('5.5%'),
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: hp('1.5%'),
+  },
 
   header: {
     paddingHorizontal: wp('5%'),

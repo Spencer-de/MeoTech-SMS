@@ -2,12 +2,12 @@ import { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
 import { heightPercentageToDP as hp, widthPercentageToDP as wp } from 'react-native-responsive-screen';
 import {
-  UserCheck, CheckCircle2, XCircle, Clock, Save,
-  ChevronLeft, ChevronRight,
+  Home, Mail, Save, ChevronLeft, ChevronRight,
+  ChevronDown, ChevronUp, Check,
 } from 'lucide-react-native';
-import { Card } from '../../components/ui/Card';
 import { Avatar } from '../../components/ui/Avatar';
 import {
   AttendanceStatus, Student,
@@ -17,11 +17,12 @@ import {
 } from '../../data/attendanceStore';
 
 const CLASSES = Object.keys(CLASS_STUDENTS);
+const WEEKS = Array.from({ length: TERM_WEEKS }, (_, i) => i + 1);
 
 const statusConfig = {
-  present: { label: 'P', color: '#059669', bg: '#D1FAE5', border: '#059669', icon: CheckCircle2 },
-  absent:  { label: 'A', color: '#DC2626', bg: '#FEE2E2', border: '#DC2626', icon: XCircle     },
-  late:    { label: 'L', color: '#D97706', bg: '#FEF3C7', border: '#D97706', icon: Clock        },
+  present: { label: 'P', color: '#059669', bg: '#D1FAE5', border: '#059669' },
+  absent:  { label: 'A', color: '#DC2626', bg: '#FEE2E2', border: '#DC2626' },
+  late:    { label: 'L', color: '#D97706', bg: '#FEF3C7', border: '#D97706' },
 };
 
 export default function AttendanceScreen() {
@@ -32,8 +33,9 @@ export default function AttendanceScreen() {
   const [week,           setWeek]           = useState(CURRENT_WEEK);
   const [attendance,     setAttendance]     = useState<Record<number, AttendanceStatus>>({});
   const [students,       setStudents]       = useState<Student[]>([]);
+  const [openDropdown,   setOpenDropdown]   = useState<null | 'class' | 'week' | 'term'>(null);
+  const unread = 1;
 
-  // Reload students & attendance whenever class/day/week/term changes
   useEffect(() => {
     const studs = getStudents(selectedClass);
     setStudents(studs);
@@ -72,59 +74,53 @@ export default function AttendanceScreen() {
     Alert.alert('Saved', `Attendance for ${selectedClass} – ${selectedDay}, Week ${week} saved.`);
   };
 
-  // ── Term summary data ────────────────────────────────────────────────
+  const dayIdx = DAYS.indexOf(selectedDay);
+  const goPrevDay = () => setSelectedDay(DAYS[(dayIdx - 1 + DAYS.length) % DAYS.length]);
+  const goNextDay = () => setSelectedDay(DAYS[(dayIdx + 1) % DAYS.length]);
+
+  const weekState = week < CURRENT_WEEK ? 'Previous' : week === CURRENT_WEEK ? 'Current' : 'Future';
+
   const summary = getTermSummary(selectedClass, selectedTerm);
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top']}>
 
       {/* ── Header ── */}
-      <LinearGradient colors={['#059669', '#047857']} style={styles.header}>
-        <View style={styles.headerTop}>
-          <View style={styles.headerIconWrap}>
-            <UserCheck size={wp('6%')} color="#FFFFFF" />
-          </View>
-          <View style={styles.headerTextWrap}>
-            <Text style={styles.headerTitle}>Attendance</Text>
-            <Text style={styles.headerSub}>{selectedClass} · {selectedDay} · Week {week}</Text>
-          </View>
-        </View>
+      <LinearGradient colors={['#7DD3FC', '#38BDF8'] as const} style={styles.header}>
+        <View style={styles.headerRow}>
+          <TouchableOpacity
+            style={styles.iconCircle}
+            activeOpacity={0.8}
+            onPress={() => router.push('/(teacher)' as any)}
+          >
+            <Home size={wp('5%')} color="#FFFFFF" />
+          </TouchableOpacity>
 
-        {/* Stats */}
-        {activeTab === 'mark' ? (
-          <View style={styles.summaryRow}>
-            {(['present', 'absent', 'late'] as const).map(s => (
-              <View key={s} style={styles.summaryCard}>
-                <Text style={styles.summaryNum}>{counts[s]}</Text>
-                <Text style={styles.summaryLabel}>{s.charAt(0).toUpperCase() + s.slice(1)}</Text>
+          <Text style={styles.headerTitle}>Attendance</Text>
+
+          <TouchableOpacity
+            style={styles.mailWrap}
+            activeOpacity={0.8}
+            onPress={() => router.push('/(teacher)/notifications' as any)}
+          >
+            <Mail size={wp('6%')} color="#FFFFFF" />
+            {unread > 0 && (
+              <View style={styles.mailBadge}>
+                <Text style={styles.mailBadgeText}>{unread}</Text>
               </View>
-            ))}
-          </View>
-        ) : (
-          <View style={styles.summaryRow}>
-            <View style={styles.summaryCard}>
-              <Text style={styles.summaryNum}>{summary.totalSessions}</Text>
-              <Text style={styles.summaryLabel}>Sessions</Text>
-            </View>
-            <View style={styles.summaryCard}>
-              <Text style={styles.summaryNum}>{summary.male.pct}%</Text>
-              <Text style={styles.summaryLabel}>Male Att.</Text>
-            </View>
-            <View style={styles.summaryCard}>
-              <Text style={styles.summaryNum}>{summary.female.pct}%</Text>
-              <Text style={styles.summaryLabel}>Female Att.</Text>
-            </View>
-          </View>
-        )}
+            )}
+          </TouchableOpacity>
+        </View>
       </LinearGradient>
 
-      {/* ── Tab bar ── */}
+      {/* Tab bar */}
       <View style={styles.tabBar}>
         {(['mark', 'summary'] as const).map(t => (
           <TouchableOpacity
             key={t}
             style={[styles.tab, activeTab === t && styles.tabActive]}
-            onPress={() => setActiveTab(t)}
+            onPress={() => { setActiveTab(t); setOpenDropdown(null); }}
+            activeOpacity={0.8}
           >
             <Text style={[styles.tabText, activeTab === t && styles.tabTextActive]}>
               {t === 'mark' ? 'Mark Attendance' : 'Term Summary'}
@@ -133,81 +129,96 @@ export default function AttendanceScreen() {
         ))}
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: hp('5%') }}>
 
         {/* ════════ MARK TAB ════════ */}
         {activeTab === 'mark' && (
           <>
-            {/* Day Selector */}
-            <View style={styles.selectorSection}>
-              <Text style={styles.sectionTitle}>Select Day</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-                {DAYS.map(d => (
-                  <TouchableOpacity
-                    key={d}
-                    style={[styles.chip, selectedDay === d && styles.chipActive]}
-                    onPress={() => setSelectedDay(d)}
-                  >
-                    <Text style={[styles.chipText, selectedDay === d && styles.chipTextActive]}>{d}</Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            </View>
-
-            {/* Class Selector */}
-            <View style={styles.selectorSection}>
-              <Text style={styles.sectionTitle}>Select Class</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-                {CLASSES.map(c => (
-                  <TouchableOpacity
-                    key={c}
-                    style={[styles.chip, selectedClass === c && styles.chipActive]}
-                    onPress={() => setSelectedClass(c)}
-                  >
-                    <Text style={[styles.chipText, selectedClass === c && styles.chipTextActive]}>{c}</Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            </View>
-
-            {/* Week Navigator */}
-            <View style={styles.selectorSection}>
-              <View style={styles.weekRow}>
-                <TouchableOpacity
-                  style={[styles.weekArrow, week <= 1 && styles.weekArrowDisabled]}
-                  onPress={() => setWeek(w => Math.max(1, w - 1))}
-                  disabled={week <= 1}
-                >
-                  <ChevronLeft size={wp('5%')} color={week <= 1 ? '#D1D5DB' : '#059669'} />
-                </TouchableOpacity>
-                <View style={styles.weekLabel}>
-                  <Text style={styles.weekLabelText}>Week {week} · Term {CURRENT_TERM}</Text>
-                  <Text style={styles.weekSubText}>{week < CURRENT_WEEK ? 'Past' : week === CURRENT_WEEK ? 'Current' : 'Future'}</Text>
-                </View>
-                <TouchableOpacity
-                  style={[styles.weekArrow, week >= TERM_WEEKS && styles.weekArrowDisabled]}
-                  onPress={() => setWeek(w => Math.min(TERM_WEEKS, w + 1))}
-                  disabled={week >= TERM_WEEKS}
-                >
-                  <ChevronRight size={wp('5%')} color={week >= TERM_WEEKS ? '#D1D5DB' : '#059669'} />
-                </TouchableOpacity>
+            {/* Filter dropdowns */}
+            <View style={styles.filterGrid}>
+              <View style={styles.dropdownWrap}>
+                <FormDropdown
+                  placeholder="Class"
+                  value={selectedClass}
+                  options={CLASSES}
+                  open={openDropdown === 'class'}
+                  onToggle={() => setOpenDropdown(openDropdown === 'class' ? null : 'class')}
+                  onSelect={v => { setSelectedClass(v); setOpenDropdown(null); }}
+                />
+              </View>
+              <View style={styles.dropdownWrap}>
+                <FormDropdown
+                  placeholder="Week"
+                  value={`Week ${week}`}
+                  options={WEEKS.map(w => `Week ${w}`)}
+                  open={openDropdown === 'week'}
+                  onToggle={() => setOpenDropdown(openDropdown === 'week' ? null : 'week')}
+                  onSelect={v => { setWeek(parseInt(v.replace('Week ', ''))); setOpenDropdown(null); }}
+                />
               </View>
             </View>
 
-            {/* Student List */}
+            {/* Current/Previous pill */}
+            <View style={styles.statusRow}>
+              <TouchableOpacity
+                style={styles.statusPill}
+                activeOpacity={0.8}
+                onPress={() => setWeek(CURRENT_WEEK)}
+              >
+                <Text style={styles.statusText}>{weekState}</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Day pager */}
+            <View style={styles.pagerRow}>
+              <TouchableOpacity style={styles.arrowBtn} onPress={goPrevDay} activeOpacity={0.7}>
+                <ChevronLeft size={wp('6%')} color="#6B7280" />
+              </TouchableOpacity>
+              <View style={styles.pagerCenter}>
+                <Text style={styles.pagerDay}>{selectedDay}</Text>
+                <View style={styles.dotsRow}>
+                  {DAYS.map((_, i) => (
+                    <View key={i} style={[styles.dot, i === dayIdx && styles.dotActive]} />
+                  ))}
+                </View>
+              </View>
+              <TouchableOpacity style={styles.arrowBtn} onPress={goNextDay} activeOpacity={0.7}>
+                <ChevronRight size={wp('6%')} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+
+            {/* Stats card */}
+            <View style={styles.statsCard}>
+              <View style={styles.statItem}>
+                <Text style={[styles.statNum, { color: '#059669' }]}>{counts.present}</Text>
+                <Text style={styles.statLabel}>Present</Text>
+              </View>
+              <View style={styles.statDivider} />
+              <View style={styles.statItem}>
+                <Text style={[styles.statNum, { color: '#DC2626' }]}>{counts.absent}</Text>
+                <Text style={styles.statLabel}>Absent</Text>
+              </View>
+              <View style={styles.statDivider} />
+              <View style={styles.statItem}>
+                <Text style={[styles.statNum, { color: '#D97706' }]}>{counts.late}</Text>
+                <Text style={styles.statLabel}>Late</Text>
+              </View>
+            </View>
+
+            {/* Student list */}
             <View style={styles.listSection}>
               <Text style={styles.sectionTitle}>Students ({students.length})</Text>
               {students.map(s => {
                 const status = attendance[s.id] ?? null;
                 return (
-                  <Card key={s.id} style={[
+                  <View key={s.id} style={[
                     styles.studentCard,
                     status === 'present' && styles.cardPresent,
                     status === 'absent'  && styles.cardAbsent,
                     status === 'late'    && styles.cardLate,
                   ]}>
                     <View style={styles.studentRow}>
-                      <Avatar name={s.name} size={wp('11%')} backgroundColor="#059669" />
+                      <Avatar name={s.name} size={wp('11%')} backgroundColor="#38BDF8" />
                       <View style={styles.studentMeta}>
                         <View style={styles.nameRow}>
                           <Text style={styles.studentName}>{s.name}</Text>
@@ -226,8 +237,8 @@ export default function AttendanceScreen() {
                         <View style={styles.rollRow}>
                           <Text style={styles.studentRoll}>Roll #{s.roll}</Text>
                           {status && (
-                            <View style={[styles.statusPill, { backgroundColor: statusConfig[status].bg }]}>
-                              <Text style={[styles.statusPillText, { color: statusConfig[status].color }]}>
+                            <View style={[styles.statusBadge, { backgroundColor: statusConfig[status].bg }]}>
+                              <Text style={[styles.statusBadgeText, { color: statusConfig[status].color }]}>
                                 {status.charAt(0).toUpperCase() + status.slice(1)}
                               </Text>
                             </View>
@@ -254,62 +265,73 @@ export default function AttendanceScreen() {
                         })}
                       </View>
                     </View>
-                  </Card>
+                  </View>
                 );
               })}
             </View>
 
             {/* Save Button */}
-            <TouchableOpacity style={styles.saveBtn} activeOpacity={0.85} onPress={handleSave}>
-              <LinearGradient colors={['#059669', '#047857']} style={styles.saveBtnInner}>
-                <Save size={wp('5%')} color="#FFFFFF" />
-                <Text style={styles.saveBtnText}>Save Attendance</Text>
-              </LinearGradient>
-            </TouchableOpacity>
+            <View style={{ paddingHorizontal: wp('4%'), paddingTop: hp('2.5%') }}>
+              <TouchableOpacity style={styles.saveBtn} activeOpacity={0.85} onPress={handleSave}>
+                <LinearGradient colors={['#7DD3FC', '#38BDF8'] as const} style={styles.saveBtnInner}>
+                  <Save size={wp('5%')} color="#FFFFFF" />
+                  <Text style={styles.saveBtnText}>Save Attendance</Text>
+                </LinearGradient>
+              </TouchableOpacity>
+            </View>
           </>
         )}
 
         {/* ════════ SUMMARY TAB ════════ */}
         {activeTab === 'summary' && (
           <>
-            {/* Class Selector */}
-            <View style={styles.selectorSection}>
-              <Text style={styles.sectionTitle}>Class</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-                {CLASSES.map(c => (
-                  <TouchableOpacity
-                    key={c}
-                    style={[styles.chip, selectedClass === c && styles.chipActive]}
-                    onPress={() => setSelectedClass(c)}
-                  >
-                    <Text style={[styles.chipText, selectedClass === c && styles.chipTextActive]}>{c}</Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            </View>
-
-            {/* Term Selector */}
-            <View style={styles.selectorSection}>
-              <Text style={styles.sectionTitle}>Term</Text>
-              <View style={styles.chipRow}>
-                {TERMS.map(t => (
-                  <TouchableOpacity
-                    key={t}
-                    style={[styles.chip, selectedTerm === t && styles.chipActive]}
-                    onPress={() => setSelectedTerm(t)}
-                  >
-                    <Text style={[styles.chipText, selectedTerm === t && styles.chipTextActive]}>Term {t}</Text>
-                  </TouchableOpacity>
-                ))}
+            {/* Filter dropdowns */}
+            <View style={styles.filterGrid}>
+              <View style={styles.dropdownWrap}>
+                <FormDropdown
+                  placeholder="Class"
+                  value={selectedClass}
+                  options={CLASSES}
+                  open={openDropdown === 'class'}
+                  onToggle={() => setOpenDropdown(openDropdown === 'class' ? null : 'class')}
+                  onSelect={v => { setSelectedClass(v); setOpenDropdown(null); }}
+                />
+              </View>
+              <View style={styles.dropdownWrap}>
+                <FormDropdown
+                  placeholder="Term"
+                  value={`Term ${selectedTerm}`}
+                  options={TERMS.map(t => `Term ${t}`)}
+                  open={openDropdown === 'term'}
+                  onToggle={() => setOpenDropdown(openDropdown === 'term' ? null : 'term')}
+                  onSelect={v => { setSelectedTerm(parseInt(v.replace('Term ', ''))); setOpenDropdown(null); }}
+                />
               </View>
             </View>
 
-            {/* Gender Breakdown */}
-            <View style={styles.selectorSection}>
+            {/* Overall stats card */}
+            <View style={styles.statsCard}>
+              <View style={styles.statItem}>
+                <Text style={styles.statNum}>{summary.totalSessions}</Text>
+                <Text style={styles.statLabel}>Sessions</Text>
+              </View>
+              <View style={styles.statDivider} />
+              <View style={styles.statItem}>
+                <Text style={styles.statNum}>{summary.male.pct}%</Text>
+                <Text style={styles.statLabel}>Male Att.</Text>
+              </View>
+              <View style={styles.statDivider} />
+              <View style={styles.statItem}>
+                <Text style={styles.statNum}>{summary.female.pct}%</Text>
+                <Text style={styles.statLabel}>Female Att.</Text>
+              </View>
+            </View>
+
+            {/* Gender breakdown */}
+            <View style={styles.listSection}>
               <Text style={styles.sectionTitle}>Gender Breakdown</Text>
               <View style={styles.genderCards}>
-                {/* Male */}
-                <Card style={[styles.genderCard, { borderTopColor: '#2563EB', borderTopWidth: wp('1%') }]}>
+                <View style={[styles.genderCard, { borderTopColor: '#2563EB', borderTopWidth: wp('1%') }]}>
                   <View style={styles.genderCardHeader}>
                     <View style={[styles.genderIcon, { backgroundColor: '#DBEAFE' }]}>
                       <Text style={[styles.genderIconText, { color: '#2563EB' }]}>♂</Text>
@@ -333,14 +355,12 @@ export default function AttendanceScreen() {
                       <Text style={styles.genderStatLabel}>Late</Text>
                     </View>
                   </View>
-                  {/* Attendance bar */}
                   <View style={styles.attBar}>
                     <View style={[styles.attBarFill, { width: `${summary.male.pct}%`, backgroundColor: '#2563EB' }]} />
                   </View>
-                </Card>
+                </View>
 
-                {/* Female */}
-                <Card style={[styles.genderCard, { borderTopColor: '#DC2626', borderTopWidth: wp('1%') }]}>
+                <View style={[styles.genderCard, { borderTopColor: '#DC2626', borderTopWidth: wp('1%') }]}>
                   <View style={styles.genderCardHeader}>
                     <View style={[styles.genderIcon, { backgroundColor: '#FEE2E2' }]}>
                       <Text style={[styles.genderIconText, { color: '#DC2626' }]}>♀</Text>
@@ -367,14 +387,14 @@ export default function AttendanceScreen() {
                   <View style={styles.attBar}>
                     <View style={[styles.attBarFill, { width: `${summary.female.pct}%`, backgroundColor: '#DC2626' }]} />
                   </View>
-                </Card>
+                </View>
               </View>
             </View>
 
-            {/* Per-student table */}
+            {/* Per-student records */}
             <View style={styles.listSection}>
               <View style={styles.tableHeaderRow}>
-                <Text style={[styles.sectionTitle, { flex: 1 }]}>
+                <Text style={[styles.sectionTitle, { flex: 1, marginBottom: 0 }]}>
                   Student Records · Term {selectedTerm}
                 </Text>
                 <View style={styles.tableLegend}>
@@ -391,14 +411,12 @@ export default function AttendanceScreen() {
                 .slice()
                 .sort((a, b) => b.pct - a.pct)
                 .map((ss, idx) => (
-                  <Card key={ss.student.id} style={styles.summaryStudentCard}>
+                  <View key={ss.student.id} style={styles.summaryStudentCard}>
                     <View style={styles.summaryStudentRow}>
-                      {/* Rank */}
                       <View style={styles.rankBubble}>
                         <Text style={styles.rankText}>{idx + 1}</Text>
                       </View>
 
-                      {/* Name + gender */}
                       <View style={styles.summaryStudentInfo}>
                         <View style={styles.nameRow}>
                           <Text style={styles.studentName}>{ss.student.name}</Text>
@@ -414,7 +432,6 @@ export default function AttendanceScreen() {
                             </Text>
                           </View>
                         </View>
-                        {/* Mini bar */}
                         {ss.total > 0 && (
                           <View style={styles.miniBar}>
                             <View style={[styles.miniBarSeg, { flex: ss.present, backgroundColor: '#059669' }]} />
@@ -424,14 +441,12 @@ export default function AttendanceScreen() {
                         )}
                       </View>
 
-                      {/* Counts */}
                       <View style={styles.countGroup}>
                         <Text style={[styles.countNum, { color: '#059669' }]}>{ss.present}</Text>
                         <Text style={[styles.countNum, { color: '#DC2626' }]}>{ss.absent}</Text>
                         <Text style={[styles.countNum, { color: '#D97706' }]}>{ss.late}</Text>
                       </View>
 
-                      {/* % badge */}
                       <View style={[
                         styles.pctBadge,
                         { backgroundColor: ss.pct >= 80 ? '#D1FAE5' : ss.pct >= 60 ? '#FEF3C7' : '#FEE2E2' },
@@ -444,77 +459,175 @@ export default function AttendanceScreen() {
                         </Text>
                       </View>
                     </View>
-                  </Card>
+                  </View>
                 ))
               }
             </View>
           </>
         )}
-
-        <View style={{ height: hp('4%') }} />
       </ScrollView>
     </SafeAreaView>
   );
 }
 
+/* ── Sub-components ── */
+
+function FormDropdown({ placeholder, value, options, open, onToggle, onSelect }: {
+  placeholder: string;
+  value: string;
+  options: string[];
+  open: boolean;
+  onToggle: () => void;
+  onSelect: (v: string) => void;
+}) {
+  return (
+    <View>
+      <TouchableOpacity style={styles.dropdownBtn} activeOpacity={0.8} onPress={onToggle}>
+        <Text style={[styles.dropdownText, !value && styles.dropdownPlaceholder]}>
+          {value || placeholder}
+        </Text>
+        {open
+          ? <ChevronUp   size={wp('4.5%')} color="#6B7280" />
+          : <ChevronDown size={wp('4.5%')} color="#6B7280" />}
+      </TouchableOpacity>
+      {open && (
+        <View style={styles.dropdownMenu}>
+          <ScrollView style={{ maxHeight: hp('35%') }} nestedScrollEnabled>
+            {options.map(opt => {
+              const selected = opt === value;
+              return (
+                <TouchableOpacity
+                  key={opt}
+                  style={[styles.dropdownItem, selected && styles.dropdownItemActive]}
+                  onPress={() => onSelect(opt)}
+                >
+                  <Text style={[styles.dropdownItemText, selected && styles.dropdownItemTextActive]}>
+                    {opt}
+                  </Text>
+                  {selected && <Check size={wp('4%')} color="#38BDF8" />}
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
+      )}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F0FDF4' },
+  container: { flex: 1, backgroundColor: '#F1F5F9' },
 
   /* Header */
-  header: { paddingHorizontal: wp('5%'), paddingTop: hp('2%'), paddingBottom: hp('3%') },
-  headerTop: { flexDirection: 'row', alignItems: 'center', gap: wp('3%'), marginBottom: hp('2.5%') },
-  headerIconWrap: {
-    width: wp('12%'), height: wp('12%'), borderRadius: wp('3%'),
-    backgroundColor: 'rgba(255,255,255,0.2)', justifyContent: 'center', alignItems: 'center',
+  header: {
+    paddingHorizontal: wp('4%'),
+    paddingTop: hp('1.5%'),
+    paddingBottom: hp('3%'),
+    borderBottomLeftRadius: wp('5%'),
+    borderBottomRightRadius: wp('5%'),
   },
-  headerTextWrap: { flex: 1 },
-  headerTitle: { fontSize: wp('6%'), fontWeight: 'bold', color: '#FFFFFF' },
-  headerSub:   { fontSize: wp('3.2%'), color: 'rgba(255,255,255,0.85)', marginTop: hp('0.3%') },
-  summaryRow: { flexDirection: 'row', gap: wp('3%') },
-  summaryCard: {
-    flex: 1, backgroundColor: 'rgba(255,255,255,0.2)',
-    borderRadius: wp('3%'), paddingVertical: hp('1.2%'), alignItems: 'center',
+  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  iconCircle: {
+    width: wp('11%'), height: wp('11%'), borderRadius: wp('5.5%'),
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    justifyContent: 'center', alignItems: 'center',
   },
-  summaryNum:   { fontSize: wp('5.5%'), fontWeight: 'bold', color: '#FFFFFF' },
-  summaryLabel: { fontSize: wp('3%'), color: 'rgba(255,255,255,0.85)', marginTop: hp('0.2%') },
+  headerTitle: { fontSize: wp('5%'), color: '#FFFFFF', fontWeight: '500' },
+  mailWrap: { position: 'relative', padding: wp('1%') },
+  mailBadge: {
+    position: 'absolute', top: 0, right: 0,
+    minWidth: wp('4.5%'), height: wp('4.5%'), borderRadius: wp('2.25%'),
+    backgroundColor: '#EF4444',
+    justifyContent: 'center', alignItems: 'center', paddingHorizontal: wp('1%'),
+  },
+  mailBadgeText: { fontSize: wp('2.5%'), color: '#FFFFFF', fontWeight: '700' },
 
   /* Tab bar */
   tabBar: { flexDirection: 'row', backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#E5E7EB' },
   tab:           { flex: 1, alignItems: 'center', paddingVertical: hp('1.5%'), borderBottomWidth: 2, borderBottomColor: 'transparent' },
-  tabActive:     { borderBottomColor: '#059669' },
+  tabActive:     { borderBottomColor: '#38BDF8' },
   tabText:       { fontSize: wp('3.5%'), color: '#6B7280', fontWeight: '500' },
-  tabTextActive: { color: '#059669', fontWeight: '700' },
+  tabTextActive: { color: '#0369A1', fontWeight: '700' },
 
-  /* Selectors */
-  selectorSection: { paddingHorizontal: wp('4%'), paddingTop: hp('2%') },
-  sectionTitle:    { fontSize: wp('4%'), fontWeight: '700', color: '#1F2937', marginBottom: hp('1%') },
-  chipRow:         { flexDirection: 'row', gap: wp('2%'), flexWrap: 'wrap' },
-  chip: {
-    paddingHorizontal: wp('4%'), paddingVertical: hp('0.8%'),
-    borderRadius: wp('5%'), backgroundColor: '#FFFFFF',
-    borderWidth: 1, borderColor: '#D1FAE5',
+  /* Filter grid */
+  filterGrid: {
+    flexDirection: 'row', flexWrap: 'wrap',
+    paddingHorizontal: wp('4%'), paddingTop: hp('2%'),
+    gap: wp('3%') as any,
+    alignItems: 'flex-start',
   },
-  chipActive:     { backgroundColor: '#059669', borderColor: '#059669' },
-  chipText:       { fontSize: wp('3.5%'), color: '#374151', fontWeight: '500' },
-  chipTextActive: { color: '#FFFFFF', fontWeight: '700' },
+  dropdownWrap: { width: '48%' },
+  dropdownBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    backgroundColor: '#FFFFFF', borderRadius: wp('8%'),
+    borderWidth: 1, borderColor: '#E5E7EB',
+    paddingHorizontal: wp('5%'), paddingVertical: hp('1.3%'),
+  },
+  dropdownText: { fontSize: wp('3.8%'), color: '#1F2937', fontWeight: '600' },
+  dropdownPlaceholder: { color: '#9CA3AF', fontWeight: '400' },
+  dropdownMenu: {
+    backgroundColor: '#FFFFFF', borderRadius: wp('3%'),
+    borderWidth: 1, borderColor: '#E5E7EB',
+    marginTop: hp('0.5%'), paddingVertical: hp('0.5%'),
+    shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06, shadowRadius: 6, elevation: 3,
+  },
+  dropdownItem: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: wp('4%'), paddingVertical: hp('1.1%'),
+  },
+  dropdownItemActive: { backgroundColor: '#E0F2FE' },
+  dropdownItemText: { fontSize: wp('3.6%'), color: '#1F2937' },
+  dropdownItemTextActive: { color: '#0369A1', fontWeight: '700' },
 
-  /* Week navigator */
-  weekRow: {
+  /* Status pill (Current/Previous/Future) */
+  statusRow: { alignItems: 'center', paddingTop: hp('2%') },
+  statusPill: {
+    paddingHorizontal: wp('5%'), paddingVertical: hp('1%'),
+    borderRadius: wp('2%'),
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1, borderColor: '#E5E7EB',
+  },
+  statusText: { fontSize: wp('3.8%'), color: '#1F2937', fontWeight: '500' },
+
+  /* Day pager */
+  pagerRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: wp('8%'), paddingTop: hp('2.5%'),
+  },
+  arrowBtn: { padding: wp('1.5%') },
+  pagerCenter: { alignItems: 'center', gap: hp('0.6%') },
+  pagerDay: { fontSize: wp('5%'), color: '#1F2937', fontWeight: '500' },
+  dotsRow: { flexDirection: 'row', gap: wp('1.5%') },
+  dot: { width: wp('2%'), height: wp('2%'), borderRadius: wp('1%'), backgroundColor: '#D1D5DB' },
+  dotActive: { backgroundColor: '#38BDF8', width: wp('2.2%'), height: wp('2.2%'), borderRadius: wp('1.1%') },
+
+  /* Stats card */
+  statsCard: {
     flexDirection: 'row', alignItems: 'center',
+    marginHorizontal: wp('4%'), marginTop: hp('2.5%'),
     backgroundColor: '#FFFFFF', borderRadius: wp('4%'),
-    borderWidth: 1, borderColor: '#D1FAE5', paddingVertical: hp('1%'),
+    paddingVertical: hp('1.8%'),
+    borderWidth: 1, borderColor: '#E5E7EB',
+    shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05, shadowRadius: 4, elevation: 1,
   },
-  weekArrow:         { flex: 1, alignItems: 'center', paddingVertical: hp('0.5%') },
-  weekArrowDisabled: { opacity: 0.4 },
-  weekLabel:         { flex: 2, alignItems: 'center' },
-  weekLabelText:     { fontSize: wp('4%'), fontWeight: '700', color: '#1F2937' },
-  weekSubText:       { fontSize: wp('3%'), color: '#6B7280', marginTop: hp('0.2%') },
+  statItem: { flex: 1, alignItems: 'center' },
+  statDivider: { width: 1, height: hp('4%'), backgroundColor: '#E5E7EB' },
+  statNum: { fontSize: wp('5%'), fontWeight: '800', color: '#0369A1' },
+  statLabel: { fontSize: wp('2.8%'), color: '#6B7280', marginTop: hp('0.3%'), fontWeight: '600' },
 
-  /* Student list */
-  listSection: { paddingHorizontal: wp('4%'), paddingTop: hp('2%') },
+  /* List section */
+  listSection: { paddingHorizontal: wp('4%'), paddingTop: hp('2.5%') },
+  sectionTitle: { fontSize: wp('4%'), fontWeight: '700', color: '#1F2937', marginBottom: hp('1%') },
+
+  /* Student card */
   studentCard: {
     marginTop: hp('1.2%'), padding: hp('1.6%'),
     borderRadius: wp('4%'), borderLeftWidth: wp('1%'), borderLeftColor: '#E5E7EB',
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04, shadowRadius: 3, elevation: 1,
   },
   cardPresent: { borderLeftColor: '#059669' },
   cardAbsent:  { borderLeftColor: '#DC2626' },
@@ -527,8 +640,8 @@ const styles = StyleSheet.create({
   genderText:  { fontSize: wp('3.2%'), fontWeight: '700' },
   rollRow:     { flexDirection: 'row', alignItems: 'center', gap: wp('2%'), marginTop: hp('0.3%') },
   studentRoll: { fontSize: wp('3.2%'), color: '#6B7280' },
-  statusPill:  { paddingHorizontal: wp('2%'), paddingVertical: hp('0.1%'), borderRadius: wp('2%') },
-  statusPillText: { fontSize: wp('2.8%'), fontWeight: '700' },
+  statusBadge: { paddingHorizontal: wp('2%'), paddingVertical: hp('0.1%'), borderRadius: wp('2%') },
+  statusBadgeText: { fontSize: wp('2.8%'), fontWeight: '700' },
   toggleGroup: { flexDirection: 'row', gap: wp('1.5%') },
   toggleBtn: {
     width: wp('8.5%'), height: wp('8.5%'), borderRadius: wp('2.5%'),
@@ -538,7 +651,7 @@ const styles = StyleSheet.create({
   toggleText: { fontSize: wp('3.2%'), fontWeight: '800', color: '#9CA3AF' },
 
   /* Save */
-  saveBtn: { marginHorizontal: wp('4%'), marginTop: hp('3%'), borderRadius: wp('4%'), overflow: 'hidden' },
+  saveBtn: { borderRadius: wp('4%'), overflow: 'hidden' },
   saveBtnInner: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     gap: wp('2.5%'), paddingVertical: hp('2%'),
@@ -547,7 +660,12 @@ const styles = StyleSheet.create({
 
   /* Gender cards */
   genderCards: { flexDirection: 'row', gap: wp('3%') },
-  genderCard:  { flex: 1, padding: hp('1.5%'), borderRadius: wp('4%') },
+  genderCard:  {
+    flex: 1, padding: hp('1.5%'), borderRadius: wp('4%'),
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05, shadowRadius: 4, elevation: 1,
+  },
   genderCardHeader: { flexDirection: 'row', alignItems: 'center', gap: wp('2.5%'), marginBottom: hp('1%') },
   genderIcon: {
     width: wp('10%'), height: wp('10%'), borderRadius: wp('2.5%'),
@@ -572,13 +690,18 @@ const styles = StyleSheet.create({
   legendDot:      { width: wp('2%'), height: wp('2%'), borderRadius: wp('1%') },
   legendText:     { fontSize: wp('3%'), color: '#6B7280', fontWeight: '600' },
 
-  summaryStudentCard: { marginTop: hp('1%'), padding: hp('1.3%'), borderRadius: wp('3.5%') },
+  summaryStudentCard: {
+    marginTop: hp('1%'), padding: hp('1.3%'), borderRadius: wp('3.5%'),
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04, shadowRadius: 3, elevation: 1,
+  },
   summaryStudentRow:  { flexDirection: 'row', alignItems: 'center', gap: wp('2.5%') },
   rankBubble: {
     width: wp('7%'), height: wp('7%'), borderRadius: wp('3.5%'),
-    backgroundColor: '#D1FAE5', justifyContent: 'center', alignItems: 'center', flexShrink: 0,
+    backgroundColor: '#E0F2FE', justifyContent: 'center', alignItems: 'center', flexShrink: 0,
   },
-  rankText:    { fontSize: wp('3%'), fontWeight: '800', color: '#059669' },
+  rankText:    { fontSize: wp('3%'), fontWeight: '800', color: '#0369A1' },
   summaryStudentInfo: { flex: 1 },
   miniBar: { flexDirection: 'row', height: hp('0.6%'), borderRadius: wp('1%'), overflow: 'hidden', marginTop: hp('0.4%') },
   miniBarSeg: { height: '100%' },

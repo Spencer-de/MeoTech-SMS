@@ -37,7 +37,7 @@ export default function MessagesScreen() {
 
       <LinearGradient colors={['#8B5CF6', '#6D28D9'] as const} style={styles.header}>
         <View style={styles.headerRow}>
-          <TouchableOpacity style={styles.backBtn} onPress={() => router.push('/(student)/profile')}>
+          <TouchableOpacity style={styles.backBtn} onPress={() => router.push('/(student)')}>
             <ArrowLeft size={wp('5.5%')} color="#FFFFFF" />
           </TouchableOpacity>
           <View>

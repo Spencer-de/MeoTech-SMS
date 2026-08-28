@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { heightPercentageToDP as hp, widthPercentageToDP as wp } from 'react-native-responsive-screen';
-import { ArrowLeft, BookOpen, Save, Printer, X, Settings } from 'lucide-react-native';
+import { ArrowLeft, Mail, Save, Printer, X, Settings } from 'lucide-react-native';
 import * as Print from 'expo-print';
 import { WebView } from 'react-native-webview';
 import { CLASS_STUDENTS } from '../../data/attendanceStore';
@@ -16,12 +16,6 @@ import {
   ASSIGNMENT_TYPES, CURRENT_TERM,
 } from '../../data/gradesStore';
 
-// ── Ghana continuous assessment defaults ────────────────────────────────────
-// MAX  = raw score the student is marked out of (e.g. 100 for an exam sheet)
-// WEIGHT = how many points it contributes to the final /100 (all weights sum to 100)
-//
-//  contribution_i = (raw_i / max_i) × weight_i
-//  Total /100     = Σ contributions  →  perfect score = 100 exactly
 const DEFAULT_MAX: Record<string, number> = {
   'Number Work':    20,
   'Mid-Term':       30,
@@ -30,16 +24,14 @@ const DEFAULT_MAX: Record<string, number> = {
 };
 
 const DEFAULT_WEIGHT: Record<string, number> = {
-  'Number Work':    20,   // contributes 20 pts to /100
-  'Mid-Term':       30,   // contributes 30 pts to /100
-  'Class Exercise': 20,   // contributes 20 pts to /100
-  'End of Term':    30,   // contributes 30 pts to /100
-  //                ───  total = 100 ✓
+  'Number Work':    20,
+  'Mid-Term':       30,
+  'Class Exercise': 20,
+  'End of Term':    30,
 };
 
 type ScoreMap = Record<number, Record<string, string>>;
 
-// Column widths (px, inside horizontal ScrollView)
 const C = { pos: 40, name: 150, roll: 54, score: 96, total: 72, grade: 60 };
 
 const gradeConfig: Record<string, { bg: string; text: string }> = {
@@ -51,7 +43,6 @@ const gradeConfig: Record<string, { bg: string; text: string }> = {
   'F':  { bg: '#FEE2E2', text: '#DC2626' }, 'N/A':{ bg: '#F3F4F6', text: '#9CA3AF' },
 };
 
-// ── Print HTML ───────────────────────────────────────────────────────────────
 function buildHTML(
   classId: string,
   subject: string,
@@ -99,18 +90,18 @@ function buildHTML(
   <style>
     *{box-sizing:border-box;margin:0;padding:0}
     body{font-family:'Helvetica Neue',Arial,sans-serif;background:#fff;color:#1F2937;padding:20px}
-    .hdr{display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,#059669,#047857);
+    .hdr{display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,#38BDF8,#0EA5E9);
          color:#fff;padding:18px 22px;border-radius:12px;margin-bottom:18px}
     .hdr-icon{width:44px;height:44px;background:rgba(255,255,255,.2);border-radius:10px;
               display:flex;align-items:center;justify-content:center;font-size:22px}
     .hdr h1{font-size:20px;font-weight:800;margin-bottom:2px}
     .hdr p{font-size:12px;opacity:.9}
     .meta{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px}
-    .mc{background:#F0FDF4;border:1px solid #D1FAE5;border-radius:8px;padding:10px 14px}
+    .mc{background:#F0F9FF;border:1px solid #E0F2FE;border-radius:8px;padding:10px 14px}
     .mc .lb{font-size:10px;color:#6B7280;text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px}
-    .mc .vl{font-size:15px;font-weight:800;color:#059669}
+    .mc .vl{font-size:15px;font-weight:800;color:#0369A1}
     table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:18px}
-    thead tr{background:#059669;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    thead tr{background:#38BDF8;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     th{color:#fff;font-weight:700;padding:9px 7px;text-align:center;white-space:nowrap}
     th:nth-child(2){text-align:left}
     tbody tr{border-bottom:1px solid #E5E7EB}
@@ -124,8 +115,8 @@ function buildHTML(
          width:26px;height:26px;border-radius:50%;font-weight:800;font-size:12px;
          -webkit-print-color-adjust:exact;print-color-adjust:exact}
     .summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
-    .sc{background:#F0FDF4;border:1px solid #D1FAE5;border-radius:8px;padding:12px;text-align:center}
-    .sc .sv{font-size:20px;font-weight:800;color:#059669}
+    .sc{background:#F0F9FF;border:1px solid #E0F2FE;border-radius:8px;padding:12px;text-align:center}
+    .sc .sv{font-size:20px;font-weight:800;color:#0369A1}
     .sc .sl{font-size:11px;color:#6B7280;margin-top:2px}
     .legend{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border-top:1px solid #E5E7EB;padding-top:14px}
     .ll{font-size:11px;font-weight:700;color:#6B7280;margin-right:3px}
@@ -169,9 +160,9 @@ function buildHTML(
 </body></html>`;
 }
 
-// ── Component ────────────────────────────────────────────────────────────────
 export default function SubjectGradesScreen() {
   const { classId, subject } = useLocalSearchParams<{ classId: string; subject: string }>();
+  const unread = 1;
 
   const [maxScores,       setMaxScores]       = useState<Record<string, number>>({ ...DEFAULT_MAX });
   const [weights,         setWeights]         = useState<Record<string, number>>({ ...DEFAULT_WEIGHT });
@@ -183,7 +174,6 @@ export default function SubjectGradesScreen() {
 
   const students = CLASS_STUDENTS[classId] ?? [];
 
-  // Load stored grades on mount
   useEffect(() => {
     const loaded: ScoreMap = {};
     for (const s of students) {
@@ -197,9 +187,6 @@ export default function SubjectGradesScreen() {
     setDirty(false);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Total /100 = Σ( clamp(raw_i / max_i, 0, 1) × weight_i )
-  // Clamping ensures a score can never exceed its max, so the
-  // total can NEVER exceed Σ weights (= 100 when weights are set correctly).
   const ranked = useMemo(() => {
     return students.map(s => {
       const sc = scores[s.id] ?? {};
@@ -210,11 +197,11 @@ export default function SubjectGradesScreen() {
           const raw    = parseInt(v);
           const max    = Math.max(maxScores[asgn] ?? DEFAULT_MAX[asgn], 1);
           const weight = weights[asgn] ?? DEFAULT_WEIGHT[asgn];
-          const ratio  = Math.min(raw / max, 1); // never above 1 — total stays ≤ 100
+          const ratio  = Math.min(raw / max, 1);
           total += ratio * weight;
         }
       }
-      total = Math.round(Math.min(total, 100)); // hard cap just in case
+      total = Math.round(Math.min(total, 100));
       return { ...s, sc, total, grade: total > 0 ? scoreToGrade(total) : 'N/A' };
     }).sort((a, b) => b.total - a.total);
   }, [scores, students, maxScores, weights]);
@@ -278,7 +265,7 @@ export default function SubjectGradesScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top']}>
 
       {/* ── Print Preview Modal ── */}
       <Modal visible={previewVisible} animationType="slide" transparent statusBarTranslucent>
@@ -308,58 +295,77 @@ export default function SubjectGradesScreen() {
         </View>
       </Modal>
 
-      <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      {/* ── Header ── */}
+      <LinearGradient colors={['#7DD3FC', '#38BDF8'] as const} style={styles.header}>
+        <View style={styles.headerRow}>
+          <TouchableOpacity
+            style={styles.iconCircle}
+            activeOpacity={0.8}
+            onPress={() => router.push('/(teacher)/gradebook' as any)}
+          >
+            <ArrowLeft size={wp('5%')} color="#FFFFFF" />
+          </TouchableOpacity>
 
-        {/* ── Header ── */}
-        <LinearGradient colors={['#059669', '#047857']} style={styles.header}>
-          <View style={styles.headerTop}>
-            <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-              <ArrowLeft size={wp('5%')} color="#FFFFFF" />
+          <Text style={styles.headerTitle}>Subject Grades</Text>
+
+          {dirty ? (
+            <TouchableOpacity style={styles.saveChip} onPress={saveAll} activeOpacity={0.85}>
+              <Save size={wp('3.8%')} color="#FFFFFF" />
+              <Text style={styles.saveChipText}>Save</Text>
             </TouchableOpacity>
-            <View style={styles.headerIconWrap}>
-              <BookOpen size={wp('6%')} color="#FFFFFF" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.headerTitle}>{subject}</Text>
-              <Text style={styles.headerSub}>{classId} · Term {CURRENT_TERM}</Text>
-            </View>
-            {dirty && (
-              <TouchableOpacity style={styles.saveHeaderBtn} onPress={saveAll}>
-                <Save size={wp('4%')} color="#FFFFFF" />
-                <Text style={styles.saveHeaderText}>Save</Text>
-              </TouchableOpacity>
-            )}
-          </View>
+          ) : (
+            <TouchableOpacity
+              style={styles.mailWrap}
+              activeOpacity={0.8}
+              onPress={() => router.push('/(teacher)/notifications' as any)}
+            >
+              <Mail size={wp('6%')} color="#FFFFFF" />
+              {unread > 0 && (
+                <View style={styles.mailBadge}>
+                  <Text style={styles.mailBadgeText}>{unread}</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+          )}
+        </View>
+      </LinearGradient>
 
-          <View style={styles.statsRow}>
-            <View style={styles.statCard}>
-              <Text style={styles.statNum}>{students.length}</Text>
-              <Text style={styles.statLabel}>Students</Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statCard}>
-              <Text style={styles.statNum}>{filled}/{students.length}</Text>
-              <Text style={styles.statLabel}>Graded</Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statCard}>
-              <Text style={styles.statNum}>{classAvg > 0 ? `${classAvg}%` : '—'}</Text>
-              <Text style={styles.statLabel}>Class Avg</Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statCard}>
-              <Text style={styles.statNum}>{ranked[0]?.total > 0 ? `${ranked[0].total}%` : '—'}</Text>
-              <Text style={styles.statLabel}>Top Score</Text>
-            </View>
+      <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: hp('5%') }}>
+
+        {/* Subject card */}
+        <View style={styles.subjectInfoCard}>
+          <Text style={styles.subjectInfoName}>{subject}</Text>
+          <Text style={styles.subjectInfoSub}>{classId}  ·  Term {CURRENT_TERM}</Text>
+        </View>
+
+        {/* Stats card */}
+        <View style={styles.statsCard}>
+          <View style={styles.statItem}>
+            <Text style={styles.statNum}>{students.length}</Text>
+            <Text style={styles.statLabel}>Students</Text>
           </View>
-        </LinearGradient>
+          <View style={styles.statDivider} />
+          <View style={styles.statItem}>
+            <Text style={styles.statNum}>{filled}/{students.length}</Text>
+            <Text style={styles.statLabel}>Graded</Text>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.statItem}>
+            <Text style={styles.statNum}>{classAvg > 0 ? `${classAvg}%` : '—'}</Text>
+            <Text style={styles.statLabel}>Class Avg</Text>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.statItem}>
+            <Text style={styles.statNum}>{ranked[0]?.total > 0 ? `${ranked[0].total}%` : '—'}</Text>
+            <Text style={styles.statLabel}>Top Score</Text>
+          </View>
+        </View>
 
         {/* ── Assessment Settings ── */}
         <View style={styles.section}>
           <View style={styles.settingsHeader}>
-            <Settings size={wp('4%')} color="#059669" />
+            <Settings size={wp('4%')} color="#0369A1" />
             <Text style={styles.sectionTitle}>Assessment Settings</Text>
-            {/* Live weight-sum badge */}
             <View style={[styles.weightBadge, { backgroundColor: weightSum === 100 ? '#D1FAE5' : '#FEF3C7' }]}>
               <Text style={[styles.weightBadgeText, { color: weightSum === 100 ? '#059669' : '#D97706' }]}>
                 {weightSum === 100 ? `${weightSum} ✓` : `${weightSum} ⚠`}
@@ -374,7 +380,6 @@ export default function SubjectGradesScreen() {
               <View key={asgn} style={styles.maxCard}>
                 <Text style={styles.maxAsgnName} numberOfLines={2}>{asgn}</Text>
 
-                {/* Score out of */}
                 <View style={styles.maxInputWrap}>
                   <Text style={styles.maxOutOf}>Score /</Text>
                   <TextInput
@@ -387,11 +392,10 @@ export default function SubjectGradesScreen() {
                   />
                 </View>
 
-                {/* Worth (weight) */}
                 <View style={[styles.maxInputWrap, { marginTop: hp('0.8%') }]}>
                   <Text style={styles.maxOutOf}>Worth </Text>
                   <TextInput
-                    style={[styles.maxInput, { borderColor: weightSum === 100 ? '#059669' : '#F59E0B' }]}
+                    style={[styles.maxInput, { borderColor: weightSum === 100 ? '#38BDF8' : '#F59E0B' }]}
                     value={String(weights[asgn] ?? DEFAULT_WEIGHT[asgn])}
                     onChangeText={v => updateWeight(asgn, v)}
                     keyboardType="numeric"
@@ -415,7 +419,7 @@ export default function SubjectGradesScreen() {
           <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={{ paddingBottom: hp('1%') }}>
             <View>
               {/* Table header */}
-              <View style={[styles.row, styles.headerRow]}>
+              <View style={[styles.row, styles.tableHeaderRow]}>
                 <View style={[styles.cell, { width: C.pos }]}>
                   <Text style={styles.th}>#</Text>
                 </View>
@@ -445,8 +449,6 @@ export default function SubjectGradesScreen() {
                 const gc = gradeConfig[s.grade] ?? gradeConfig['N/A'];
                 return (
                   <View key={s.id} style={[styles.row, idx % 2 === 1 && styles.rowAlt]}>
-
-                    {/* Position */}
                     <View style={[styles.cell, { width: C.pos, justifyContent: 'center', alignItems: 'center' }]}>
                       <View style={[
                         styles.posBubble,
@@ -458,17 +460,14 @@ export default function SubjectGradesScreen() {
                       </View>
                     </View>
 
-                    {/* Name */}
                     <View style={[styles.cell, { width: C.name }]}>
                       <Text style={styles.nameText} numberOfLines={1}>{s.name}</Text>
                     </View>
 
-                    {/* Roll */}
                     <View style={[styles.cell, { width: C.roll, justifyContent: 'center' }]}>
                       <Text style={styles.rollText}>{s.roll}</Text>
                     </View>
 
-                    {/* Score inputs — show score / max */}
                     {ASSIGNMENT_TYPES.map(t => {
                       const val = s.sc[t] ?? '';
                       const max = maxScores[t] ?? DEFAULT_MAX[t];
@@ -485,7 +484,7 @@ export default function SubjectGradesScreen() {
                               placeholderTextColor="#D1D5DB"
                               selectTextOnFocus
                             />
-                            <Text style={[styles.scoreMax, val !== '' && { color: '#059669' }]}>/{max}</Text>
+                            <Text style={[styles.scoreMax, val !== '' && { color: '#0369A1' }]}>/{max}</Text>
                           </View>
                           {val !== '' && (
                             <Text style={styles.scorePct}>
@@ -496,7 +495,6 @@ export default function SubjectGradesScreen() {
                       );
                     })}
 
-                    {/* Weighted total */}
                     <View style={[styles.cell, { width: C.total, justifyContent: 'center', alignItems: 'center' }]}>
                       <Text style={[
                         styles.totalText,
@@ -506,13 +504,11 @@ export default function SubjectGradesScreen() {
                       </Text>
                     </View>
 
-                    {/* Grade */}
                     <View style={[styles.cell, { width: C.grade, justifyContent: 'center', alignItems: 'center' }]}>
                       <View style={[styles.gradeBadge, { backgroundColor: gc.bg }]}>
                         <Text style={[styles.gradeText, { color: gc.text }]}>{s.grade}</Text>
                       </View>
                     </View>
-
                   </View>
                 );
               })}
@@ -523,93 +519,101 @@ export default function SubjectGradesScreen() {
         {/* ── Action Buttons ── */}
         <View style={styles.actionRow}>
           <TouchableOpacity
-            style={[styles.actionBtn, dirty ? styles.actionSave : styles.actionSaved]}
+            style={styles.actionSaveBtn}
             onPress={saveAll}
+            activeOpacity={0.85}
+            disabled={!dirty}
           >
-            <Save size={wp('4.5%')} color="#FFFFFF" />
-            <Text style={styles.actionBtnText}>{dirty ? 'Save All Grades' : 'Saved'}</Text>
+            <LinearGradient
+              colors={dirty ? (['#7DD3FC', '#38BDF8'] as const) : (['#9CA3AF', '#6B7280'] as const)}
+              style={styles.actionInner}
+            >
+              <Save size={wp('4.5%')} color="#FFFFFF" />
+              <Text style={styles.actionBtnText}>{dirty ? 'Save All Grades' : 'Saved'}</Text>
+            </LinearGradient>
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.actionBtn, styles.actionPrint]} onPress={openPreview}>
-            <Printer size={wp('4.5%')} color="#FFFFFF" />
-            <Text style={styles.actionBtnText}>Print / Export</Text>
+          <TouchableOpacity style={styles.actionPrintBtn} onPress={openPreview} activeOpacity={0.85}>
+            <LinearGradient colors={['#3B82F6', '#2563EB'] as const} style={styles.actionInner}>
+              <Printer size={wp('4.5%')} color="#FFFFFF" />
+              <Text style={styles.actionBtnText}>Print / Export</Text>
+            </LinearGradient>
           </TouchableOpacity>
         </View>
-
-        <View style={{ height: hp('6%') }} />
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F0FDF4' },
+  container: { flex: 1, backgroundColor: '#F1F5F9' },
 
-  // Modal
-  modalOverlay:  { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalDismiss:  { height: hp('15%') },
-  modalSheet: {
-    flex: 1, backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: wp('5%'), borderTopRightRadius: wp('5%'), overflow: 'hidden',
+  /* Header */
+  header: {
+    paddingHorizontal: wp('4%'),
+    paddingTop: hp('1.5%'),
+    paddingBottom: hp('3%'),
+    borderBottomLeftRadius: wp('5%'),
+    borderBottomRightRadius: wp('5%'),
   },
-  modalHandle: {
-    width: wp('10%'), height: 4, borderRadius: 2, backgroundColor: '#D1D5DB',
-    alignSelf: 'center', marginVertical: hp('1%'),
+  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  iconCircle: {
+    width: wp('11%'), height: wp('11%'), borderRadius: wp('5.5%'),
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    justifyContent: 'center', alignItems: 'center',
   },
-  modalHeader: {
-    flexDirection: 'row', alignItems: 'center', gap: wp('3%'),
-    backgroundColor: '#059669', paddingHorizontal: wp('4%'), paddingVertical: hp('1.8%'),
+  headerTitle: { fontSize: wp('5%'), color: '#FFFFFF', fontWeight: '500' },
+  mailWrap: { position: 'relative', padding: wp('1%') },
+  mailBadge: {
+    position: 'absolute', top: 0, right: 0,
+    minWidth: wp('4.5%'), height: wp('4.5%'), borderRadius: wp('2.25%'),
+    backgroundColor: '#EF4444',
+    justifyContent: 'center', alignItems: 'center', paddingHorizontal: wp('1%'),
   },
-  modalCloseBtn: {
-    width: wp('9%'), height: wp('9%'), borderRadius: wp('4.5%'),
-    backgroundColor: 'rgba(255,255,255,0.2)', justifyContent: 'center', alignItems: 'center',
-  },
-  modalTitle:    { fontSize: wp('4.5%'), fontWeight: 'bold', color: '#FFFFFF' },
-  modalSub:      { fontSize: wp('3%'), color: 'rgba(255,255,255,0.85)', marginTop: 2 },
-  modalPrintBtn: {
+  mailBadgeText: { fontSize: wp('2.5%'), color: '#FFFFFF', fontWeight: '700' },
+  saveChip: {
     flexDirection: 'row', alignItems: 'center', gap: wp('1.5%'),
-    backgroundColor: 'rgba(255,255,255,0.25)', borderRadius: wp('2%'),
+    backgroundColor: 'rgba(255,255,255,0.25)',
+    borderRadius: wp('3%'),
     paddingHorizontal: wp('3.5%'), paddingVertical: hp('1%'),
   },
-  modalPrintText: { fontSize: wp('3.8%'), color: '#FFFFFF', fontWeight: '700' },
+  saveChipText: { fontSize: wp('3.5%'), fontWeight: '700', color: '#FFFFFF' },
 
-  // Header
-  header: { paddingHorizontal: wp('5%'), paddingTop: hp('2%'), paddingBottom: hp('3%') },
-  headerTop: { flexDirection: 'row', alignItems: 'center', gap: wp('3%'), marginBottom: hp('2.5%') },
-  backBtn: {
-    width: wp('9%'), height: wp('9%'), borderRadius: wp('4.5%'),
-    backgroundColor: 'rgba(255,255,255,0.2)', justifyContent: 'center', alignItems: 'center',
+  /* Subject card */
+  subjectInfoCard: {
+    marginHorizontal: wp('4%'), marginTop: hp('2%'),
+    backgroundColor: '#FFFFFF', borderRadius: wp('4%'),
+    padding: wp('4%'),
+    borderWidth: 1, borderColor: '#E5E7EB',
+    shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05, shadowRadius: 4, elevation: 1,
   },
-  headerIconWrap: {
-    width: wp('12%'), height: wp('12%'), borderRadius: wp('3%'),
-    backgroundColor: 'rgba(255,255,255,0.2)', justifyContent: 'center', alignItems: 'center',
-  },
-  headerTitle: { fontSize: wp('5%'), fontWeight: 'bold', color: '#FFFFFF' },
-  headerSub:   { fontSize: wp('3.2%'), color: 'rgba(255,255,255,0.85)', marginTop: hp('0.3%') },
-  saveHeaderBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: wp('1.5%'),
-    backgroundColor: 'rgba(255,255,255,0.25)', borderRadius: wp('2%'),
-    paddingHorizontal: wp('3%'), paddingVertical: hp('0.8%'),
-  },
-  saveHeaderText: { fontSize: wp('3.5%'), color: '#FFFFFF', fontWeight: '700' },
+  subjectInfoName: { fontSize: wp('5%'), fontWeight: '800', color: '#1F2937' },
+  subjectInfoSub: { fontSize: wp('3.4%'), color: '#6B7280', marginTop: hp('0.3%') },
 
-  statsRow: {
+  /* Stats card */
+  statsCard: {
     flexDirection: 'row', alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: wp('3%'), paddingVertical: hp('1.5%'),
+    marginHorizontal: wp('4%'), marginTop: hp('1.5%'),
+    backgroundColor: '#FFFFFF', borderRadius: wp('4%'),
+    paddingVertical: hp('1.8%'),
+    borderWidth: 1, borderColor: '#E5E7EB',
+    shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05, shadowRadius: 4, elevation: 1,
   },
-  statCard:    { flex: 1, alignItems: 'center' },
-  statDivider: { width: 1, height: hp('4%'), backgroundColor: 'rgba(255,255,255,0.3)' },
-  statNum:     { fontSize: wp('4.5%'), fontWeight: 'bold', color: '#FFFFFF' },
-  statLabel:   { fontSize: wp('2.8%'), color: 'rgba(255,255,255,0.85)', marginTop: hp('0.2%') },
+  statItem: { flex: 1, alignItems: 'center' },
+  statDivider: { width: 1, height: hp('4%'), backgroundColor: '#E5E7EB' },
+  statNum: { fontSize: wp('4.5%'), fontWeight: '800', color: '#0369A1' },
+  statLabel: { fontSize: wp('2.8%'), color: '#6B7280', marginTop: hp('0.3%'), fontWeight: '600' },
 
-  // Settings
-  section:        { paddingHorizontal: wp('4%'), paddingTop: hp('2%') },
+  /* Settings */
+  section:        { paddingHorizontal: wp('4%'), paddingTop: hp('2.5%') },
   settingsHeader: { flexDirection: 'row', alignItems: 'center', gap: wp('2%'), marginBottom: hp('0.4%') },
-  sectionTitle:   { fontSize: wp('4%'), fontWeight: '700', color: '#1F2937' },
-  sectionHint:    { fontSize: wp('3.2%'), color: '#6B7280', marginBottom: hp('1.2%') },
+  sectionTitle:   { fontSize: wp('4.2%'), fontWeight: '700', color: '#1F2937' },
+  sectionHint:    { fontSize: wp('3.2%'), color: '#6B7280', marginTop: hp('0.3%'), marginBottom: hp('1.2%') },
   maxRow:         { flexDirection: 'row', gap: wp('3%'), paddingVertical: hp('0.5%') },
   maxCard: {
     backgroundColor: '#FFFFFF', borderRadius: wp('3%'),
-    borderWidth: 1, borderColor: '#D1FAE5',
+    borderWidth: 1, borderColor: '#E0F2FE',
     paddingHorizontal: wp('3.5%'), paddingVertical: hp('1.5%'),
     alignItems: 'center', minWidth: wp('28%'),
   },
@@ -627,33 +631,34 @@ const styles = StyleSheet.create({
   maxOutOf:     { fontSize: wp('3%'), color: '#9CA3AF' },
   maxInput: {
     width: wp('14%'), height: hp('4.5%'), borderRadius: wp('2%'),
-    borderWidth: 1.5, borderColor: '#059669', backgroundColor: '#F0FDF4',
-    textAlign: 'center', fontSize: wp('4.5%'), fontWeight: '800', color: '#059669',
+    borderWidth: 1.5, borderColor: '#38BDF8', backgroundColor: '#F0F9FF',
+    textAlign: 'center', fontSize: wp('4.5%'), fontWeight: '800', color: '#0369A1',
   },
 
-  // Table
-  tableSection:  { paddingHorizontal: wp('4%'), paddingTop: hp('2%') },
+  /* Table */
+  tableSection:  { paddingHorizontal: wp('4%'), paddingTop: hp('2.5%') },
   tableTitleRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: hp('1%') },
   tableHint:     { fontSize: wp('3%'), color: '#9CA3AF' },
 
   row: {
     flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: '#E5E7EB',
     minHeight: hp('7.5%'), alignItems: 'center',
+    backgroundColor: '#FFFFFF',
   },
-  headerRow: {
-    backgroundColor: '#059669', borderBottomWidth: 0,
+  tableHeaderRow: {
+    backgroundColor: '#38BDF8', borderBottomWidth: 0,
     borderRadius: wp('2%'), minHeight: hp('8%'),
   },
   rowAlt: { backgroundColor: '#F9FAFB' },
   cell:   { paddingHorizontal: 5, paddingVertical: 4 },
   th:     { fontSize: wp('2.8%'), fontWeight: '700', color: '#FFFFFF', textAlign: 'center' },
-  thMax:  { fontSize: wp('2.4%'), color: 'rgba(255,255,255,0.75)', textAlign: 'center', marginTop: 1 },
+  thMax:  { fontSize: wp('2.4%'), color: 'rgba(255,255,255,0.85)', textAlign: 'center', marginTop: 1 },
 
   posBubble: {
     width: 28, height: 28, borderRadius: 14,
-    backgroundColor: '#D1FAE5', justifyContent: 'center', alignItems: 'center',
+    backgroundColor: '#E0F2FE', justifyContent: 'center', alignItems: 'center',
   },
-  posText:  { fontSize: wp('3%'), fontWeight: '800', color: '#059669' },
+  posText:  { fontSize: wp('3%'), fontWeight: '800', color: '#0369A1' },
   nameText: { fontSize: wp('3.3%'), fontWeight: '600', color: '#1F2937' },
   rollText: { fontSize: wp('3%'), color: '#6B7280', textAlign: 'center' },
 
@@ -664,7 +669,7 @@ const styles = StyleSheet.create({
     textAlign: 'center', fontSize: wp('3.8%'), fontWeight: '700',
     color: '#1F2937', backgroundColor: '#FFFFFF',
   },
-  scoreInputFilled: { borderColor: '#059669', backgroundColor: '#F0FDF4', color: '#059669' },
+  scoreInputFilled: { borderColor: '#38BDF8', backgroundColor: '#F0F9FF', color: '#0369A1' },
   scoreMax: { fontSize: wp('3%'), color: '#9CA3AF', fontWeight: '600', marginLeft: 2 },
   scorePct: { fontSize: wp('2.5%'), color: '#9CA3AF', marginTop: 2 },
 
@@ -675,17 +680,44 @@ const styles = StyleSheet.create({
   },
   gradeText: { fontSize: wp('3%'), fontWeight: '800' },
 
-  // Actions
+  /* Actions */
   actionRow: {
     flexDirection: 'row', gap: wp('3%'),
-    paddingHorizontal: wp('4%'), marginTop: hp('2%'),
+    paddingHorizontal: wp('4%'), marginTop: hp('2.5%'),
   },
-  actionBtn: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: wp('2%'), borderRadius: wp('3%'), paddingVertical: hp('1.8%'),
+  actionSaveBtn:  { flex: 1, borderRadius: wp('3.5%'), overflow: 'hidden' },
+  actionPrintBtn: { flex: 1, borderRadius: wp('3.5%'), overflow: 'hidden' },
+  actionInner: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: wp('2%'), paddingVertical: hp('1.8%'),
   },
-  actionSave:    { backgroundColor: '#059669' },
-  actionSaved:   { backgroundColor: '#6B7280' },
-  actionPrint:   { backgroundColor: '#2563EB' },
   actionBtnText: { fontSize: wp('3.8%'), fontWeight: '700', color: '#FFFFFF' },
+
+  /* Print Preview Modal */
+  modalOverlay:  { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
+  modalDismiss:  { height: hp('15%') },
+  modalSheet: {
+    flex: 1, backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: wp('5%'), borderTopRightRadius: wp('5%'), overflow: 'hidden',
+  },
+  modalHandle: {
+    width: wp('10%'), height: 4, borderRadius: 2, backgroundColor: '#D1D5DB',
+    alignSelf: 'center', marginVertical: hp('1%'),
+  },
+  modalHeader: {
+    flexDirection: 'row', alignItems: 'center', gap: wp('3%'),
+    backgroundColor: '#38BDF8', paddingHorizontal: wp('4%'), paddingVertical: hp('1.8%'),
+  },
+  modalCloseBtn: {
+    width: wp('9%'), height: wp('9%'), borderRadius: wp('4.5%'),
+    backgroundColor: 'rgba(0,0,0,0.25)', justifyContent: 'center', alignItems: 'center',
+  },
+  modalTitle:    { fontSize: wp('4.5%'), fontWeight: 'bold', color: '#FFFFFF' },
+  modalSub:      { fontSize: wp('3%'), color: 'rgba(255,255,255,0.9)', marginTop: 2 },
+  modalPrintBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: wp('1.5%'),
+    backgroundColor: 'rgba(255,255,255,0.3)', borderRadius: wp('2%'),
+    paddingHorizontal: wp('3.5%'), paddingVertical: hp('1%'),
+  },
+  modalPrintText: { fontSize: wp('3.8%'), color: '#FFFFFF', fontWeight: '700' },
 });

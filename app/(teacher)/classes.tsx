@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { heightPercentageToDP as hp, widthPercentageToDP as wp } from 'react-native-responsive-screen';
-import { Users, BookOpen, ClipboardList, ChevronRight, AlertTriangle } from 'lucide-react-native';
+import { Home, Users, BookOpen, ClipboardList, ChevronRight, AlertTriangle } from 'lucide-react-native';
 import { Card } from '../../components/ui/Card';
 import { ClassItem, getClasses, subscribe, findConflicts, formatScheduleString } from '../../data/teacherSchedule';
 
@@ -32,6 +32,9 @@ export default function ClassesScreen() {
 
         {/* ── Header ── */}
         <LinearGradient colors={['#059669', '#047857']} style={styles.header}>
+          <TouchableOpacity style={styles.backBtn} onPress={() => router.push('/(teacher)')} activeOpacity={0.8}>
+            <Home size={wp('5%')} color="#FFFFFF" />
+          </TouchableOpacity>
           <View style={styles.headerTop}>
             <View style={styles.headerIconWrap}>
               <BookOpen size={wp('6%')} color="#FFFFFF" />
@@ -159,6 +162,12 @@ export default function ClassesScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F0FDF4' },
+  backBtn: {
+    position: 'absolute', top: hp('2%'), left: wp('4%'),
+    width: wp('10%'), height: wp('10%'), borderRadius: wp('5%'),
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    justifyContent: 'center', alignItems: 'center', zIndex: 10,
+  },
 
   /* Header */
   header: { paddingHorizontal: wp('5%'), paddingTop: hp('2%'), paddingBottom: hp('3%') },

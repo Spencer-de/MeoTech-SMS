@@ -14,18 +14,16 @@ import {
 import { Card } from '../components/ui/Card';
 
 /* ── Role theming ── */
-type Role = 'teacher' | 'admin' | 'parent' | 'student';
+type Role = 'teacher' | 'parent' | 'student';
 
 const ROLE_THEME: Record<Role, { primary: string; light: string; grad: [string, string] }> = {
   teacher: { primary: '#059669', light: '#D1FAE5', grad: ['#059669', '#047857'] },
-  admin:   { primary: '#7C3AED', light: '#EDE9FE', grad: ['#7C3AED', '#6D28D9'] },
   parent:  { primary: '#DC2626', light: '#FEE2E2', grad: ['#DC2626', '#B91C1C'] },
   student: { primary: '#8B5CF6', light: '#EDE9FE', grad: ['#8B5CF6', '#7C3AED'] },
 };
 
 const BACK_ROUTES: Record<Role, string> = {
   teacher: '/(teacher)/profile',
-  admin:   '/(admin)/profile',
   parent:  '/(parent)/profile',
   student: '/(student)/profile',
 };

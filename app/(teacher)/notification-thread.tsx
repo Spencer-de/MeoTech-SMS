@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  TextInput, Alert, KeyboardAvoidingView, Platform,
+  TextInput, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -34,7 +34,8 @@ export default function NotificationThreadScreen() {
 
   if (!notif) return null;
 
-  const accentColor = notif.type === 'admin' ? '#059669' : notif.type === 'teacher' ? '#F59E0B' : '#3B82F6';
+  // Coral palette for outgoing; sender accent driven by type
+  const accentColor = notif.type === 'admin' ? '#10B981' : notif.type === 'teacher' ? '#F59E0B' : '#3B82F6';
   const accentBg    = notif.type === 'admin' ? '#D1FAE5' : notif.type === 'teacher' ? '#FEF3C7' : '#DBEAFE';
   const SenderIcon  = notif.type === 'admin' ? Shield : notif.type === 'teacher' ? GraduationCap : User;
   const typeLabel   = notif.type === 'admin' ? 'Admin' : notif.type === 'teacher' ? 'Teacher' : 'Parent';
@@ -46,9 +47,7 @@ export default function NotificationThreadScreen() {
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
   };
 
-  const handleQuickReply = (text: string) => {
-    setReplyText(text);
-  };
+  const handleQuickReply = (text: string) => setReplyText(text);
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -58,14 +57,15 @@ export default function NotificationThreadScreen() {
         keyboardVerticalOffset={hp('1%')}
       >
 
-        {/* ── Header ── */}
-        <LinearGradient colors={['#059669', '#047857']} style={styles.header}>
+        {/* Coral header */}
+        <LinearGradient colors={['#F87171', '#EF4444'] as const} style={styles.header}>
           <View style={styles.headerRow}>
             <TouchableOpacity
-              style={styles.backBtn}
-              onPress={() => router.push('/(teacher)/notifications' as any)}
+              style={styles.iconCircle}
+              activeOpacity={0.8}
+              onPress={() => (router.canGoBack() ? router.back() : router.push('/(teacher)/notifications' as any))}
             >
-              <ArrowLeft size={wp('5.5%')} color="#FFFFFF" />
+              <ArrowLeft size={wp('5%')} color="#FFFFFF" />
             </TouchableOpacity>
 
             <View style={[styles.headerAvatar, { backgroundColor: accentBg }]}>
@@ -77,7 +77,7 @@ export default function NotificationThreadScreen() {
               <Text style={styles.headerRole} numberOfLines={1}>{notif.senderRole}</Text>
             </View>
 
-            <View style={[styles.headerTypePill, { backgroundColor: 'rgba(255,255,255,0.25)' }]}>
+            <View style={styles.headerTypePill}>
               <Text style={styles.headerTypePillText}>{typeLabel}</Text>
             </View>
           </View>
@@ -85,17 +85,17 @@ export default function NotificationThreadScreen() {
           {/* Subject strip */}
           <View style={styles.subjectStrip}>
             <View style={styles.subjectLeft}>
-              <MessageCircle size={wp('3.8%')} color="rgba(255,255,255,0.85)" />
+              <MessageCircle size={wp('3.8%')} color="rgba(255,255,255,0.9)" />
               <Text style={styles.subjectText} numberOfLines={2}>{notif.subject}</Text>
             </View>
             <View style={styles.timeRow}>
-              <Clock size={wp('3%')} color="rgba(255,255,255,0.7)" />
+              <Clock size={wp('3%')} color="rgba(255,255,255,0.85)" />
               <Text style={styles.timeText}>{notif.time}</Text>
             </View>
           </View>
         </LinearGradient>
 
-        {/* ── Message thread ── */}
+        {/* Message thread */}
         <ScrollView
           ref={scrollRef}
           style={styles.thread}
@@ -103,7 +103,6 @@ export default function NotificationThreadScreen() {
           showsVerticalScrollIndicator={false}
           onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}
         >
-          {/* Date divider */}
           <View style={styles.dateDivider}>
             <View style={styles.dateLine} />
             <Text style={styles.dateLabel}>{notif.time}</Text>
@@ -124,14 +123,14 @@ export default function NotificationThreadScreen() {
             </View>
           </View>
 
-          {/* Reply thread */}
+          {/* Replies */}
           {notif.replies.map((reply, i) => {
             const isMe = reply.from === 'You';
             return isMe ? (
               <View key={i} style={styles.rowOutgoing}>
                 <View style={styles.bubbleOutgoingWrap}>
                   <LinearGradient
-                    colors={['#059669', '#047857']}
+                    colors={['#F87171', '#EF4444'] as const}
                     style={styles.bubbleOutgoing}
                     start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
                   >
@@ -162,7 +161,7 @@ export default function NotificationThreadScreen() {
           <View style={{ height: hp('2%') }} />
         </ScrollView>
 
-        {/* ── Quick replies ── */}
+        {/* Quick replies */}
         {replyText === '' && (
           <ScrollView
             horizontal
@@ -178,7 +177,7 @@ export default function NotificationThreadScreen() {
           </ScrollView>
         )}
 
-        {/* ── Reply input ── */}
+        {/* Reply input */}
         <View style={styles.replyBar}>
           <View style={styles.myAvatarSmall}>
             <Text style={styles.myAvatarSmallText}>MJ</Text>
@@ -199,7 +198,7 @@ export default function NotificationThreadScreen() {
             disabled={!replyText.trim()}
             style={[styles.sendBtn, !replyText.trim() && { opacity: 0.4 }]}
           >
-            <LinearGradient colors={['#059669', '#047857']} style={styles.sendBtnInner}>
+            <LinearGradient colors={['#F87171', '#EF4444'] as const} style={styles.sendBtnInner}>
               <Send size={wp('4.5%')} color="#FFFFFF" />
             </LinearGradient>
           </TouchableOpacity>
@@ -214,11 +213,18 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F5F5F5' },
 
   /* Header */
-  header: { paddingHorizontal: wp('4%'), paddingTop: hp('1%'), paddingBottom: hp('2%') },
+  header: {
+    paddingHorizontal: wp('4%'),
+    paddingTop: hp('1%'),
+    paddingBottom: hp('2.5%'),
+    borderBottomLeftRadius: wp('5%'),
+    borderBottomRightRadius: wp('5%'),
+  },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: wp('3%'), marginBottom: hp('1.5%') },
-  backBtn: {
-    width: wp('9%'), height: wp('9%'), borderRadius: wp('4.5%'),
-    backgroundColor: 'rgba(255,255,255,0.2)', justifyContent: 'center', alignItems: 'center',
+  iconCircle: {
+    width: wp('11%'), height: wp('11%'), borderRadius: wp('5.5%'),
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    justifyContent: 'center', alignItems: 'center',
     flexShrink: 0,
   },
   headerAvatar: {
@@ -227,22 +233,23 @@ const styles = StyleSheet.create({
   },
   headerInfo:   { flex: 1 },
   headerName:   { fontSize: wp('4%'), fontWeight: '800', color: '#FFFFFF' },
-  headerRole:   { fontSize: wp('2.8%'), color: 'rgba(255,255,255,0.8)', marginTop: hp('0.15%') },
+  headerRole:   { fontSize: wp('2.8%'), color: 'rgba(255,255,255,0.85)', marginTop: hp('0.15%') },
   headerTypePill: {
+    backgroundColor: 'rgba(255,255,255,0.25)',
     paddingHorizontal: wp('3%'), paddingVertical: hp('0.4%'),
     borderRadius: wp('4%'), flexShrink: 0,
   },
   headerTypePillText: { fontSize: wp('2.8%'), fontWeight: '700', color: '#FFFFFF' },
 
   subjectStrip: {
-    backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: wp('3%'),
+    backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: wp('3%'),
     paddingHorizontal: wp('4%'), paddingVertical: hp('1.2%'),
     gap: hp('0.6%'),
   },
   subjectLeft:  { flexDirection: 'row', alignItems: 'flex-start', gap: wp('2%') },
   subjectText:  { flex: 1, fontSize: wp('3.5%'), fontWeight: '700', color: '#FFFFFF', lineHeight: wp('5%') },
   timeRow:      { flexDirection: 'row', alignItems: 'center', gap: wp('1.5%') },
-  timeText:     { fontSize: wp('2.8%'), color: 'rgba(255,255,255,0.7)' },
+  timeText:     { fontSize: wp('2.8%'), color: 'rgba(255,255,255,0.85)' },
 
   /* Thread */
   thread:        { flex: 1, backgroundColor: '#F5F5F5' },
@@ -278,7 +285,7 @@ const styles = StyleSheet.create({
   bubbleOutgoingText: { fontSize: wp('3.8%'), color: '#FFFFFF', lineHeight: wp('5.8%') },
   myAvatar: {
     width: wp('8%'), height: wp('8%'), borderRadius: wp('4%'),
-    backgroundColor: '#059669', justifyContent: 'center', alignItems: 'center', flexShrink: 0,
+    backgroundColor: '#EF4444', justifyContent: 'center', alignItems: 'center', flexShrink: 0,
   },
   myAvatarText: { fontSize: wp('2.8%'), fontWeight: '800', color: '#FFFFFF' },
 
@@ -287,10 +294,10 @@ const styles = StyleSheet.create({
   quickReplies:    { paddingHorizontal: wp('4%'), paddingVertical: hp('1%'), gap: wp('2%') },
   quickChip: {
     paddingHorizontal: wp('3.5%'), paddingVertical: hp('0.7%'),
-    borderRadius: wp('5%'), backgroundColor: '#F0FDF4',
-    borderWidth: 1, borderColor: '#D1FAE5',
+    borderRadius: wp('5%'), backgroundColor: '#FEF2F2',
+    borderWidth: 1, borderColor: '#FECACA',
   },
-  quickChipText: { fontSize: wp('3%'), color: '#059669', fontWeight: '600' },
+  quickChipText: { fontSize: wp('3%'), color: '#EF4444', fontWeight: '600' },
 
   /* Reply bar */
   replyBar: {
@@ -300,7 +307,7 @@ const styles = StyleSheet.create({
   },
   myAvatarSmall: {
     width: wp('9%'), height: wp('9%'), borderRadius: wp('4.5%'),
-    backgroundColor: '#059669', justifyContent: 'center', alignItems: 'center', flexShrink: 0,
+    backgroundColor: '#EF4444', justifyContent: 'center', alignItems: 'center', flexShrink: 0,
   },
   myAvatarSmallText: { fontSize: wp('3%'), fontWeight: '800', color: '#FFFFFF' },
   inputWrap: {

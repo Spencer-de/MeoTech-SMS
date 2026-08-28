@@ -12,18 +12,16 @@ import {
 } from 'lucide-react-native';
 
 /* ── Role theming ── */
-type Role = 'teacher' | 'admin' | 'parent' | 'student';
+type Role = 'teacher' | 'parent' | 'student';
 
 const ROLE_THEME: Record<Role, { primary: string; light: string; grad: [string, string] }> = {
   teacher: { primary: '#059669', light: '#D1FAE5', grad: ['#059669', '#047857'] },
-  admin:   { primary: '#7C3AED', light: '#EDE9FE', grad: ['#7C3AED', '#6D28D9'] },
   parent:  { primary: '#DC2626', light: '#FEE2E2', grad: ['#DC2626', '#B91C1C'] },
   student: { primary: '#8B5CF6', light: '#EDE9FE', grad: ['#8B5CF6', '#7C3AED'] },
 };
 
 const BACK_ROUTES: Record<Role, string> = {
   teacher: '/(teacher)/profile',
-  admin:   '/(admin)/profile',
   parent:  '/(parent)/profile',
   student: '/(student)/profile',
 };
@@ -37,14 +35,6 @@ const FAQS: Record<Role, { q: string; a: string }[]> = {
     { q: 'How do I grade student work?', a: 'Go to the Gradebook from Quick Actions or the bottom tab. Select a class, choose the assignment type, and enter scores for each student.' },
     { q: 'How do I reply to a parent message?', a: 'Tap the bell icon on the dashboard to open Notifications. Tap any message to open the full thread, type your reply at the bottom, and tap Send.' },
     { q: 'How do I view my class schedule?', a: 'Tap "Schedule" from Quick Actions on the dashboard or tap any schedule card on the dashboard to open the detailed class view.' },
-  ],
-  admin: [
-    { q: 'How do I add a new student?', a: 'Go to the Students section, tap the "+" button, and fill in the student\'s details including name, class, and parent information.' },
-    { q: 'How do I generate school reports?', a: 'Navigate to the Reports section from the dashboard. Select the report type (academic, attendance, fee), set the date range, and tap Generate.' },
-    { q: 'How do I manage staff accounts?', a: 'Go to the Staff section, select a staff member, and use the options to edit their profile, assign classes, or deactivate their account.' },
-    { q: 'How do I send school-wide announcements?', a: 'Go to Announcements from the dashboard, set the audience to "All Students" or "All Staff", write your message, and tap Send.' },
-    { q: 'How do I view fee payment records?', a: 'Open the Finance section and select "Fee Payments". You can filter by class, term, or student name to view specific records.' },
-    { q: 'How do I configure academic terms?', a: 'Go to School Settings and select "Academic Calendar". Add or edit term dates, holidays, and examination schedules from there.' },
   ],
   parent: [
     { q: 'How do I check my child\'s grades?', a: 'Tap "Progress" from the bottom navigation. Select your child\'s name and you will see their grades, assignment scores, and overall performance by subject.' },

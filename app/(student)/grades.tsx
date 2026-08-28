@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
 import { heightPercentageToDP as hp, widthPercentageToDP as wp } from 'react-native-responsive-screen';
-import { TrendingUp, TrendingDown, Minus, Award, BookOpen, ChevronRight, Trophy, MessageSquare } from 'lucide-react-native';
+import { Home, TrendingUp, TrendingDown, Minus, Award, BookOpen, ChevronRight, Trophy, MessageSquare } from 'lucide-react-native';
 import { Card } from '../../components/ui/Card';
 
 const TERMS = ['Term 1', 'Term 2', 'Term 3'];
@@ -49,6 +50,9 @@ export default function GradesScreen() {
 
         {/* ── Gradient Header ── */}
         <LinearGradient colors={['#8B5CF6', '#6D28D9'] as const} style={styles.header}>
+          <TouchableOpacity style={styles.backBtn} onPress={() => router.push('/(student)')}>
+            <Home size={wp('5%')} color="#FFFFFF" />
+          </TouchableOpacity>
           <Text style={styles.headerTitle}>My Grades</Text>
           <Text style={styles.headerSub}>Academic performance overview</Text>
 
@@ -180,6 +184,16 @@ export default function GradesScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F5F3FF' },
+
+  backBtn: {
+    width: wp('11%'),
+    height: wp('11%'),
+    borderRadius: wp('5.5%'),
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: hp('1.5%'),
+  },
 
   header: { paddingHorizontal: wp('5%'), paddingTop: hp('2%'), paddingBottom: hp('3.5%') },
   headerTitle: { fontSize: wp('6.5%'), fontWeight: 'bold', color: '#FFFFFF', marginBottom: hp('0.3%') },

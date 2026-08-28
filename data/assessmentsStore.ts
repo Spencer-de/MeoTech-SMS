@@ -111,6 +111,19 @@ export const addAssessment = (data: Omit<Assessment, 'id' | 'createdAt' | 'submi
   _notify();
 };
 
+export const updateAssessment = (
+  id: string,
+  patch: Partial<Omit<Assessment, 'id' | 'createdAt' | 'submissions'>>,
+): void => {
+  _assessments = _assessments.map(a => (a.id === id ? { ...a, ...patch } : a));
+  _notify();
+};
+
+export const deleteAssessment = (id: string): void => {
+  _assessments = _assessments.filter(a => a.id !== id);
+  _notify();
+};
+
 export const submitAssessment = (
   assessmentId: string,
   studentId: string,

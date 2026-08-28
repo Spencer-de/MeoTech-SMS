@@ -1,3 +1,5 @@
+//app/auth/role-selection.tsx
+
 import { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -6,9 +8,9 @@ import { router } from 'expo-router';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { heightPercentageToDP as hp, widthPercentageToDP as wp } from 'react-native-responsive-screen';
-import { GraduationCap, Users, User, Shield } from 'lucide-react-native';
+import { GraduationCap, Users, User } from 'lucide-react-native';
 
-type UserRole = 'student' | 'teacher' | 'parent' | 'admin';
+type UserRole = 'student' | 'teacher' | 'parent';
 
 export default function RoleSelectionScreen() {
   const [selectedRole, setSelectedRole] = useState<UserRole | null>(null);
@@ -41,19 +43,11 @@ export default function RoleSelectionScreen() {
       bgColor: '#DC262620',
       features: ['Child\'s progress', 'Fee payments', 'Teacher communication', 'School updates'],
     },
-    {
-      id: 'admin' as UserRole,
-      title: 'Administrator',
-      description: 'Manage school operations and oversee academic activities',
-      icon: Shield,
-      color: '#7C2D12',
-      bgColor: '#7C2D1220',
-      features: ['School management', 'Staff oversight', 'Academic reports', 'System administration'],
-    },
   ];
 
   const handleRoleSelect = (role: UserRole) => {
     setSelectedRole(role);
+    router.push(`/auth/login?role=${role}`);
   };
 
   const handleContinue = () => {

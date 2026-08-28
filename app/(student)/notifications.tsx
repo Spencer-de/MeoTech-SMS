@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { heightPercentageToDP as hp, widthPercentageToDP as wp } from 'react-native-responsive-screen';
 import {
-  ArrowLeft, Bell, BookOpen, Calendar,
+  Home, Bell, BookOpen, Calendar,
   AlertCircle, CheckCircle2, Info, Megaphone,
 } from 'lucide-react-native';
 
@@ -176,8 +176,8 @@ export default function NotificationsScreen() {
       {/* ── Header ── */}
       <LinearGradient colors={['#8B5CF6', '#6D28D9'] as const} style={styles.header}>
         <View style={styles.headerRow}>
-          <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-            <ArrowLeft size={wp('5.5%')} color="#FFFFFF" />
+          <TouchableOpacity style={styles.backBtn} onPress={() => router.push('/(student)')}>
+            <Home size={wp('5%')} color="#FFFFFF" />
           </TouchableOpacity>
           <View style={styles.headerCenter}>
             <Text style={styles.headerTitle}>Notifications</Text>
@@ -315,8 +315,8 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: wp('4%'), paddingTop: hp('1.5%'), paddingBottom: hp('2.5%') },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   backBtn: {
-    width: wp('9%'), height: wp('9%'), borderRadius: wp('4.5%'),
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    width: wp('11%'), height: wp('11%'), borderRadius: wp('5.5%'),
+    backgroundColor: 'rgba(0,0,0,0.35)',
     justifyContent: 'center', alignItems: 'center',
   },
   headerCenter: { flexDirection: 'row', alignItems: 'center', gap: wp('2%') },

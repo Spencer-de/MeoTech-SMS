@@ -128,10 +128,52 @@ let notifications: Notification[] = [
   },
 ];
 
+export type SentMessage = {
+  id: number;
+  recipientType: 'admin' | 'parent' | 'teacher';
+  recipients: { name: string; email: string }[];
+  subject: string;
+  message: string;
+  time: string;
+};
+
+let sentMessages: SentMessage[] = [];
+let _sentSeq = 1;
+
 const listeners = new Set<() => void>();
 
 export function getNotifications(): Notification[] {
   return notifications;
+}
+
+export function getSentMessages(): SentMessage[] {
+  return sentMessages;
+}
+
+export function addSentMessage(data: Omit<SentMessage, 'id' | 'time'>): SentMessage {
+  const now = new Date();
+  const time = `${now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · Today`;
+  const created: SentMessage = { ...data, id: _sentSeq++, time };
+  sentMessages = [created, ...sentMessages];
+  listeners.forEach(l => l());
+  return created;
+}
+
+export function getSentMessageById(id: number): SentMessage | undefined {
+  return sentMessages.find(m => m.id === id);
+}
+
+export function updateSentMessage(
+  id: number,
+  patch: Partial<Omit<SentMessage, 'id' | 'time'>>,
+): void {
+  sentMessages = sentMessages.map(m => (m.id === id ? { ...m, ...patch } : m));
+  listeners.forEach(l => l());
+}
+
+export function deleteSentMessage(id: number): void {
+  sentMessages = sentMessages.filter(m => m.id !== id);
+  listeners.forEach(l => l());
 }
 
 export function getNotificationById(id: number): Notification | undefined {

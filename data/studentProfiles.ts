@@ -8,6 +8,7 @@ export type StudentProfile = {
   classId: string;
   dob: string;               // 'DD/MM/YYYY'
   age: number;
+  avatar: string;            // remote portrait URL
   guardianName: string;
   guardianPhone: string;
   guardianRelation: string;  // 'Father' | 'Mother' | 'Uncle' | etc.
@@ -70,6 +71,7 @@ for (const [classId, students] of Object.entries(CLASS_STUDENTS)) {
       classId,
       dob,
       age:              makeAge(dob),
+      avatar:           `https://i.pravatar.cc/300?img=${(Math.abs(seed) % 70) + 1}`,
       guardianName:     gNames[seed % gNames.length],
       guardianPhone:    makePhone(seed),
       guardianRelation: RELATIONS[seed % RELATIONS.length],

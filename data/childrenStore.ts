@@ -263,6 +263,13 @@ export const addMessage = (childId: string, teacherId: string, text: string) => 
   _notify();
 };
 
+export const addAbsence = (childId: string, absence: { date: string; reason: string }) => {
+  _children = _children.map(c =>
+    c.id !== childId ? c : { ...c, absences: [...c.absences, absence] }
+  );
+  _notify();
+};
+
 export const markTeacherRead = (childId: string, teacherId: string) => {
   _children = _children.map(c =>
     c.id !== childId ? c : {

@@ -1,75 +1,19 @@
+//app/(student)/schedule.tsx
+
 import { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
 import { heightPercentageToDP as hp, widthPercentageToDP as wp } from 'react-native-responsive-screen';
-import { Clock, MapPin, User, BookOpen } from 'lucide-react-native';
-
-const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
-const DAY_FULL: Record<string, string> = {
-  Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday',
-};
-
-type ClassEntry = {
-  start: string;
-  end: string;
-  subject: string;
-  room: string;
-  teacher: string;
-  color: string;
-  bg: string;
-};
-
-const schedule: Record<string, ClassEntry[]> = {
-  Mon: [
-    { start: '08:00', end: '09:30', subject: 'Mathematics', room: 'Room 101', teacher: 'Mr. Smith', color: '#8B5CF6', bg: '#EDE9FE' },
-    { start: '10:00', end: '11:30', subject: 'Physics', room: 'Room 203', teacher: 'Ms. Lee', color: '#3B82F6', bg: '#DBEAFE' },
-    { start: '13:00', end: '14:30', subject: 'English', room: 'Room 305', teacher: 'Mrs. Adams', color: '#10B981', bg: '#D1FAE5' },
-  ],
-  Tue: [
-    { start: '08:00', end: '09:30', subject: 'Chemistry', room: 'Lab 1', teacher: 'Dr. Patel', color: '#EF4444', bg: '#FEE2E2' },
-    { start: '10:00', end: '11:30', subject: 'History', room: 'Room 402', teacher: 'Mr. Brown', color: '#F59E0B', bg: '#FEF3C7' },
-    { start: '13:00', end: '14:30', subject: 'Biology', room: 'Lab 2', teacher: 'Ms. Green', color: '#6366F1', bg: '#E0E7FF' },
-  ],
-  Wed: [
-    { start: '08:00', end: '09:30', subject: 'Mathematics', room: 'Room 101', teacher: 'Mr. Smith', color: '#8B5CF6', bg: '#EDE9FE' },
-    { start: '10:00', end: '11:30', subject: 'English', room: 'Room 305', teacher: 'Mrs. Adams', color: '#10B981', bg: '#D1FAE5' },
-    { start: '13:00', end: '14:30', subject: 'Physics', room: 'Room 203', teacher: 'Ms. Lee', color: '#3B82F6', bg: '#DBEAFE' },
-  ],
-  Thu: [
-    { start: '08:00', end: '09:30', subject: 'Chemistry', room: 'Lab 1', teacher: 'Dr. Patel', color: '#EF4444', bg: '#FEE2E2' },
-    { start: '10:00', end: '11:30', subject: 'Biology', room: 'Lab 2', teacher: 'Ms. Green', color: '#6366F1', bg: '#E0E7FF' },
-    { start: '13:00', end: '14:30', subject: 'History', room: 'Room 402', teacher: 'Mr. Brown', color: '#F59E0B', bg: '#FEF3C7' },
-  ],
-  Fri: [
-    { start: '08:00', end: '09:30', subject: 'Mathematics', room: 'Room 101', teacher: 'Mr. Smith', color: '#8B5CF6', bg: '#EDE9FE' },
-    { start: '10:00', end: '11:30', subject: 'English', room: 'Room 305', teacher: 'Mrs. Adams', color: '#10B981', bg: '#D1FAE5' },
-  ],
-};
-
-function getNowMinutes() {
-  const d = new Date();
-  return d.getHours() * 60 + d.getMinutes();
-}
-
-function timeToMinutes(t: string) {
-  const [h, m] = t.split(':').map(Number);
-  return h * 60 + m;
-}
-
-function getStatus(start: string, end: string): 'ongoing' | 'upcoming' | 'done' {
-  const now = getNowMinutes();
-  const s = timeToMinutes(start);
-  const e = timeToMinutes(end);
-  if (now >= s && now <= e) return 'ongoing';
-  if (now < s) return 'upcoming';
-  return 'done';
-}
+import { Home, Clock, MapPin, User, BookOpen } from 'lucide-react-native';
+import {
+  DAYS, DAY_FULL, schedule, getStatus, getTodayKey, type DayKey,
+} from '../../data/studentSchedule';
 
 export default function ScheduleScreen() {
-  const todayIndex = new Date().getDay(); // 0=Sun,1=Mon,...
-  const defaultDay = todayIndex >= 1 && todayIndex <= 5 ? DAYS[todayIndex - 1] : 'Mon';
-  const [activeDay, setActiveDay] = useState(defaultDay);
+  const [activeDay, setActiveDay] = useState<DayKey>(getTodayKey());
+  const defaultDay = getTodayKey();
 
   const classes = schedule[activeDay] ?? [];
 
@@ -78,7 +22,10 @@ export default function ScheduleScreen() {
 
       {/* ── Gradient Header ── */}
       <LinearGradient colors={['#8B5CF6', '#6D28D9'] as const} style={styles.header}>
-        <Text style={styles.headerTitle}>My Class Schedule</Text>
+        <TouchableOpacity style={styles.backBtn} onPress={() => router.push('/(student)')}>
+          <Home size={wp('5%')} color="#FFFFFF" />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>My TimeTable</Text>
         <Text style={styles.headerSub}>Form 3 · Section A</Text>
 
         {/* Summary pills */}
@@ -201,6 +148,16 @@ export default function ScheduleScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F5F3FF' },
+
+  backBtn: {
+    width: wp('11%'),
+    height: wp('11%'),
+    borderRadius: wp('5.5%'),
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: hp('1.5%'),
+  },
 
   header: { paddingHorizontal: wp('5%'), paddingTop: hp('2%'), paddingBottom: hp('3%') },
   headerTitle: { fontSize: wp('6.5%'), fontWeight: 'bold', color: '#FFFFFF', marginBottom: hp('0.3%') },

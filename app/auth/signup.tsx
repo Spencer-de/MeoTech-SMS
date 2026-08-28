@@ -7,7 +7,7 @@ import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { heightPercentageToDP as hp, widthPercentageToDP as wp } from 'react-native-responsive-screen';
-import { User, Mail, Lock, Phone, Eye, EyeOff } from 'lucide-react-native';
+import { ArrowLeft, User, Mail, Lock, Phone, Eye, EyeOff } from 'lucide-react-native';
 
 export default function SignUpScreen() {
   const { role } = useLocalSearchParams();
@@ -31,8 +31,6 @@ export default function SignUpScreen() {
         return { title: 'Teacher Registration',        color: '#059669' };
       case 'parent':
         return { title: 'Parent Registration',         color: '#DC2626' };
-      case 'admin':
-        return { title: 'Administrator Registration',  color: '#7C2D12' };
       default:
         return { title: 'Registration',                color: '#2563EB' };
     }
@@ -84,7 +82,6 @@ export default function SignUpScreen() {
                 case 'student': router.replace('/(student)'); break;
                 case 'teacher': router.replace('/(teacher)'); break;
                 case 'parent':  router.replace('/(parent)');  break;
-                case 'admin':   router.replace('/(admin)');   break;
                 default:        router.replace('/(student)'); break;
               }
             }
@@ -101,6 +98,13 @@ export default function SignUpScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <LinearGradient colors={[roleInfo.color, '#1D4ED8'] as [string, string]} style={styles.header}>
+        <TouchableOpacity
+          style={styles.backBtn}
+          onPress={() => router.push(`/auth/login?role=${role}`)}
+          activeOpacity={0.8}
+        >
+          <ArrowLeft size={wp('5.5%')} color="#FFFFFF" />
+        </TouchableOpacity>
         <Text style={styles.headerTitle}>{roleInfo.title}</Text>
         <Text style={styles.headerSubtitle}>
           Create your account to get started.
@@ -225,6 +229,18 @@ const styles = StyleSheet.create({
     paddingVertical: hp('4%'),
     borderBottomLeftRadius: wp('6%'),
     borderBottomRightRadius: wp('6%'),
+  },
+  backBtn: {
+    position: 'absolute',
+    top: hp('2%'),
+    left: wp('5%'),
+    width: wp('10%'),
+    height: wp('10%'),
+    borderRadius: wp('5%'),
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 10,
   },
   headerTitle: {
     fontSize: wp('7%'),

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   Alert, Modal, TextInput, Share,
@@ -8,15 +8,18 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { heightPercentageToDP as hp, widthPercentageToDP as wp } from 'react-native-responsive-screen';
 import {
-  ArrowLeft, BookOpen, FileText, Download, Link, Video, Plus,
-  X, ChevronRight, Share2, Send, CheckCircle, Clock, User,
-  UploadCloud, FolderOpen, Layers, Trash2,
+  Home, Mail, BookOpen, FileText, Download, Link, Video, Plus,
+  X, ChevronRight, ChevronLeft, ChevronDown, ChevronUp, Share2, Send,
+  CheckCircle, Clock, User, UploadCloud, FolderOpen, Trash2, Check,
 } from 'lucide-react-native';
 
-const FILTERS  = ['All', 'Documents', 'Videos', 'Links'];
-const TYPES    = ['Documents', 'Videos', 'Links'];
-const SUBJECTS = ['Mathematics', 'English Language', 'Integrated Science', 'Social Studies', 'RME', 'Creative Arts', 'ICT'];
-const CLASSES  = ['Primary 4A', 'Primary 5A', 'Primary 6A', 'JHS 1', 'JHS 2', 'JHS 3'];
+const TYPE_FILTERS = ['Documents', 'Videos', 'Links'];
+const TYPES        = ['Documents', 'Videos', 'Links'];
+const SUBJECTS     = ['Mathematics', 'English Language', 'Integrated Science', 'Social Studies', 'RME', 'Creative Arts', 'ICT'];
+const CLASSES      = ['Primary 4A', 'Primary 5A', 'Primary 6A', 'JHS 1', 'JHS 2', 'JHS 3'];
+
+const DAY_KEYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] as const;
+type DayKey = typeof DAY_KEYS[number];
 
 type Resource = {
   id: number; title: string; type: string; subject: string;
@@ -33,53 +36,126 @@ const TYPE_META: Record<string, { icon: typeof FileText; color: string; bg: stri
   Links:     { icon: Link,     color: '#8B5CF6', bg: '#EDE9FE' },
 };
 
-const FILTER_ICONS: Record<string, typeof FileText> = {
-  All: Layers, Documents: FileText, Videos: Video, Links: Link,
-};
-
 const initialResources: Resource[] = [
   {
     id: 1, title: 'Fractions & Decimals Cheat Sheet', type: 'Documents',
-    subject: 'Mathematics', size: '1.2 MB', date: 'Apr 18',
+    subject: 'Mathematics', size: '1.2 MB', date: 'Apr 21',
     description: 'A comprehensive cheat sheet covering fractions, decimals, and their conversions. Ideal for Primary 4–6 students preparing for end-of-term assessments.',
     icon: FileText, color: '#059669', bg: '#D1FAE5', sharedWith: ['Primary 4A'],
   },
   {
     id: 2, title: 'States of Matter – Visual Guide', type: 'Videos',
-    subject: 'Integrated Science', size: '45 MB', date: 'Apr 17',
+    subject: 'Integrated Science', size: '45 MB', date: 'Apr 22',
     description: 'An animated video explaining solids, liquids, and gases with real-world examples from Ghana. Duration: 12 minutes.',
     icon: Video, color: '#3B82F6', bg: '#DBEAFE', sharedWith: [],
   },
   {
     id: 3, title: 'Ghana Map & Regions PDF', type: 'Documents',
-    subject: 'Social Studies', size: '800 KB', date: 'Apr 16',
+    subject: 'Social Studies', size: '800 KB', date: 'Apr 23',
     description: 'Full-colour map of Ghana showing all 16 regions, regional capitals, and major rivers. Printable A4 format.',
     icon: FileText, color: '#EF4444', bg: '#FEE2E2', sharedWith: ['JHS 1', 'JHS 2'],
   },
   {
     id: 4, title: 'GES Math Curriculum Link', type: 'Links',
-    subject: 'Mathematics', size: 'Online', date: 'Apr 15',
+    subject: 'Mathematics', size: 'Online', date: 'Apr 24',
     description: 'Official GES curriculum link for Mathematics B4–B9. Contains all strands, sub-strands, indicators, and content standards.',
     icon: Link, color: '#8B5CF6', bg: '#EDE9FE', sharedWith: [],
   },
   {
     id: 5, title: 'Comprehension Passages PDF', type: 'Documents',
-    subject: 'English Language', size: '2.1 MB', date: 'Apr 14',
+    subject: 'English Language', size: '2.1 MB', date: 'Apr 25',
     description: 'A collection of 10 comprehension passages with questions and model answers. Suitable for JHS 1–3.',
     icon: FileText, color: '#F59E0B', bg: '#FEF3C7', sharedWith: ['JHS 1'],
   },
   {
     id: 6, title: 'Creative Arts – Tie & Dye', type: 'Videos',
-    subject: 'Creative Arts', size: '120 MB', date: 'Apr 13',
+    subject: 'Creative Arts', size: '120 MB', date: 'Apr 21',
     description: 'Step-by-step tutorial video on traditional Ghanaian tie and dye techniques. Duration: 28 minutes.',
     icon: Video, color: '#10B981', bg: '#D1FAE5', sharedWith: [],
   },
+  // Previous-week resources
+  {
+    id: 7, title: 'Algebra Past Questions', type: 'Documents',
+    subject: 'Mathematics', size: '780 KB', date: 'Apr 14',
+    description: 'Compilation of BECE algebra past questions with answers.',
+    icon: FileText, color: '#059669', bg: '#D1FAE5', sharedWith: ['JHS 3'],
+  },
+  {
+    id: 8, title: 'Photosynthesis Diagram', type: 'Links',
+    subject: 'Integrated Science', size: 'Online', date: 'Apr 15',
+    description: 'Interactive diagram explaining photosynthesis.',
+    icon: Link, color: '#8B5CF6', bg: '#EDE9FE', sharedWith: ['JHS 2'],
+  },
 ];
 
-export default function ResourcesScreen() {
-  const [resources, setResources]       = useState<Resource[]>(initialResources);
-  const [activeFilter, setActiveFilter] = useState('All');
+type Status = 'current' | 'previous';
 
+const MONTH_INDEX: Record<string, number> = {
+  Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5,
+  Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11,
+};
+
+function parseResourceDate(dateStr: string): Date | null {
+  if (dateStr === 'Today') return new Date();
+  const m = dateStr.match(/^([A-Za-z]{3})\s+(\d{1,2})$/);
+  if (!m) return null;
+  const month = MONTH_INDEX[m[1]];
+  if (month === undefined) return null;
+  const day = parseInt(m[2], 10);
+  return new Date(new Date().getFullYear(), month, day);
+}
+
+function dayKeyFor(dateStr: string): DayKey {
+  const d = parseResourceDate(dateStr);
+  if (!d) return 'Mon';
+  const idx = d.getDay(); // 0=Sun..6=Sat
+  return idx >= 1 && idx <= 5 ? DAY_KEYS[idx - 1] : 'Mon';
+}
+
+function isCurrentWeek(dateStr: string): boolean {
+  const d = parseResourceDate(dateStr);
+  if (!d) return true;
+  const now = new Date();
+  const dayOfWeek = now.getDay(); // 0=Sun
+  const monday = new Date(now);
+  monday.setDate(now.getDate() - ((dayOfWeek + 6) % 7));
+  monday.setHours(0, 0, 0, 0);
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+  sunday.setHours(23, 59, 59, 999);
+  return d >= monday && d <= sunday;
+}
+
+const STATUS_LABEL: Record<Status, string> = {
+  current:  'Current',
+  previous: 'Previous',
+};
+
+const SHORT_DAY: Record<DayKey, string> = {
+  Mon: 'Mon', Tue: 'Tue', Wed: 'Wed', Thu: 'Thu', Fri: 'Fri',
+};
+
+export default function ResourcesScreen() {
+  const [resources, setResources] = useState<Resource[]>(initialResources);
+  const unread = 1;
+
+  // Filters
+  const [search, setSearch]             = useState('');
+  const [filtersOpen, setFiltersOpen]   = useState(false);
+  const [typeFilter, setTypeFilter]     = useState<string | null>(null);
+  const [subjectFilter, setSubjectFilter] = useState<string | null>(null);
+  const [classFilter, setClassFilter]     = useState<string | null>(null);
+  const [showShared, setShowShared]     = useState(false);
+
+  // Status + day pager
+  const [status, setStatus] = useState<Status>('current');
+  const [statusMenuOpen, setStatusMenuOpen] = useState(false);
+  const [dayIdx, setDayIdx] = useState(() => {
+    const idx = new Date().getDay();
+    return idx >= 1 && idx <= 5 ? idx - 1 : 0;
+  });
+
+  // Detail / share / add modals (unchanged behavior)
   const [selected, setSelected]         = useState<Resource | null>(null);
   const [showDetail, setShowDetail]     = useState(false);
 
@@ -97,14 +173,38 @@ export default function ResourcesScreen() {
 
   const [downloading, setDownloading]   = useState<number | null>(null);
 
-  const filtered = activeFilter === 'All' ? resources : resources.filter(r => r.type === activeFilter);
-  const counts: Record<string, number> = {
-    All: resources.length,
-    Documents: resources.filter(r => r.type === 'Documents').length,
-    Videos:    resources.filter(r => r.type === 'Videos').length,
-    Links:     resources.filter(r => r.type === 'Links').length,
+  const day = DAY_KEYS[dayIdx];
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return resources.filter(r => {
+      if (q && !r.title.toLowerCase().includes(q)) return false;
+      if (typeFilter && r.type !== typeFilter) return false;
+      if (subjectFilter && r.subject !== subjectFilter) return false;
+      if (classFilter && !r.sharedWith.includes(classFilter)) return false;
+      if (showShared && r.sharedWith.length === 0) return false;
+
+      const inWeek = isCurrentWeek(r.date);
+      if (status === 'current' && !inWeek) return false;
+      if (status === 'previous' && inWeek) return false;
+
+      if (dayKeyFor(r.date) !== day) return false;
+      return true;
+    });
+  }, [resources, search, typeFilter, subjectFilter, classFilter, showShared, status, day]);
+
+  const clearFilters = () => {
+    setSearch('');
+    setTypeFilter(null);
+    setSubjectFilter(null);
+    setClassFilter(null);
+    setShowShared(false);
   };
 
+  const goPrevDay = () => setDayIdx(i => (i - 1 + DAY_KEYS.length) % DAY_KEYS.length);
+  const goNextDay = () => setDayIdx(i => (i + 1) % DAY_KEYS.length);
+
+  /* ── Actions (preserved from previous version) ── */
   const openDetail = (r: Resource) => { setSelected(r); setShowDetail(true); };
 
   const handleDelete = (r: Resource) => {
@@ -165,9 +265,7 @@ export default function ResourcesScreen() {
   const handleSystemShare = async (r: Resource) => {
     try {
       await Share.share({ message: `${r.title}\n${r.subject} · ${r.size}\n\n${r.description}` });
-    } catch {
-      // dismissed
-    }
+    } catch { /* dismissed */ }
   };
 
   const pickDocument = () => {
@@ -205,13 +303,15 @@ export default function ResourcesScreen() {
       return;
     }
     const meta = TYPE_META[newType];
+    const today = new Date();
+    const dateStr = `${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][today.getMonth()]} ${today.getDate()}`;
     const newResource: Resource = {
       id: Date.now(),
       title: newTitle.trim(),
       type: newType,
       subject: newSubject,
       size: newType === 'Links' ? 'Online' : (pickedFile?.size ?? 'Unknown'),
-      date: 'Today',
+      date: dateStr,
       description: newDesc.trim() || 'No description provided.',
       icon: meta.icon,
       color: meta.color,
@@ -228,153 +328,216 @@ export default function ResourcesScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-
-      {/* ── Header ── */}
-      <LinearGradient colors={['#059669', '#047857']} style={styles.header}>
+    <SafeAreaView style={styles.container} edges={['top']}>
+      {/* Header */}
+      <LinearGradient colors={['#7DD3FC', '#38BDF8'] as const} style={styles.header}>
         <View style={styles.headerRow}>
-          <TouchableOpacity style={styles.backBtn} onPress={() => router.push('/(teacher)/' as any)}>
-            <ArrowLeft size={wp('5.5%')} color="#FFFFFF" />
+          <TouchableOpacity
+            style={styles.iconCircle}
+            activeOpacity={0.8}
+            onPress={() => router.push('/(teacher)')}
+          >
+            <Home size={wp('5%')} color="#FFFFFF" />
           </TouchableOpacity>
-          <View style={styles.headerCenter}>
-            <View style={styles.headerIconWrap}>
-              <BookOpen size={wp('5.5%')} color="#FFFFFF" />
-            </View>
-            <View>
-              <Text style={styles.headerTitle}>Resources</Text>
-              <Text style={styles.headerSub}>Teaching materials library</Text>
-            </View>
-          </View>
-          <TouchableOpacity style={styles.addBtn} onPress={() => setShowAdd(true)}>
-            <Plus size={wp('5%')} color="#FFFFFF" />
-          </TouchableOpacity>
-        </View>
 
-        {/* Stats row */}
-        <View style={styles.statsRow}>
-          {[
-            { label: 'Total', value: resources.length, Icon: Layers, color: '#FFFFFF' },
-            { label: 'Docs',  value: counts.Documents,  Icon: FileText, color: '#D1FAE5' },
-            { label: 'Videos',value: counts.Videos,     Icon: Video,    color: '#BFDBFE' },
-            { label: 'Links', value: counts.Links,      Icon: Link,     color: '#DDD6FE' },
-          ].map(({ label, value, Icon, color }, i, arr) => (
-            <View key={label} style={styles.statItem}>
-              <View style={[styles.statIconWrap, { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
-                <Icon size={wp('3.8%')} color={color} />
+          <Text style={styles.headerTitle}>Resources</Text>
+
+          <TouchableOpacity
+            style={styles.mailWrap}
+            activeOpacity={0.8}
+            onPress={() => router.push('/(teacher)/notifications')}
+          >
+            <Mail size={wp('6%')} color="#FFFFFF" />
+            {unread > 0 && (
+              <View style={styles.mailBadge}>
+                <Text style={styles.mailBadgeText}>{unread}</Text>
               </View>
-              <Text style={styles.statNum}>{value}</Text>
-              <Text style={styles.statLabel}>{label}</Text>
-              {i < arr.length - 1 && <View style={styles.statDivider} />}
-            </View>
-          ))}
+            )}
+          </TouchableOpacity>
         </View>
       </LinearGradient>
 
-      {/* ── Filter Tabs ── */}
-      <View style={styles.filterWrapper}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
-          {FILTERS.map(f => {
-            const FilterIcon = FILTER_ICONS[f];
-            const isActive = activeFilter === f;
-            const meta = TYPE_META[f];
-            const activeColor = f === 'All' ? '#059669' : meta?.color ?? '#059669';
-            const activeBg   = f === 'All' ? '#D1FAE5'  : meta?.bg   ?? '#D1FAE5';
-            return (
-              <TouchableOpacity
-                key={f}
-                style={[styles.filterChip, isActive && { backgroundColor: activeColor, borderColor: activeColor }]}
-                onPress={() => setActiveFilter(f)}
-              >
-                <FilterIcon size={wp('3.8%')} color={isActive ? '#FFFFFF' : (meta?.color ?? '#059669')} />
-                <Text style={[styles.filterChipText, isActive && styles.filterChipTextActive]}>{f}</Text>
-                <View style={[styles.filterBadge, isActive ? { backgroundColor: 'rgba(255,255,255,0.3)' } : { backgroundColor: activeBg }]}>
-                  <Text style={[styles.filterBadgeText, isActive && { color: '#FFFFFF' }]}>{counts[f]}</Text>
-                </View>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-      </View>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: hp('12%') }}>
 
-      {/* ── Resource List ── */}
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
-        {filtered.length === 0 && (
-          <View style={styles.emptyState}>
-            <View style={styles.emptyIconWrap}>
-              <BookOpen size={wp('10%')} color="#D1FAE5" />
-            </View>
-            <Text style={styles.emptyTitle}>No {activeFilter === 'All' ? '' : activeFilter} Yet</Text>
-            <Text style={styles.emptySubtitle}>Tap the + button to add your first resource</Text>
+        {/* Search + filter toggle */}
+        <View style={styles.searchRow}>
+          <View style={styles.searchPill}>
+            <TextInput
+              style={styles.searchInput}
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Resource Name"
+              placeholderTextColor="#9CA3AF"
+            />
+          </View>
+          <TouchableOpacity
+            style={styles.toggleBtn}
+            activeOpacity={0.7}
+            onPress={() => setFiltersOpen(o => !o)}
+          >
+            {filtersOpen
+              ? <ChevronUp   size={wp('5%')} color="#6B7280" />
+              : <ChevronDown size={wp('5%')} color="#6B7280" />}
+          </TouchableOpacity>
+        </View>
+
+        {/* Filter dropdowns */}
+        {filtersOpen && (
+          <View style={styles.filterGrid}>
+            <FilterDropdown label="Type"    value={typeFilter}    options={TYPE_FILTERS} onChange={setTypeFilter} />
+            <FilterDropdown label="Subject" value={subjectFilter} options={SUBJECTS}     onChange={setSubjectFilter} />
+            <FilterDropdown label="Class"   value={classFilter}   options={CLASSES}      onChange={setClassFilter} />
+            <Checkbox       label="Shared"  checked={showShared}  onToggle={() => setShowShared(v => !v)} />
+            <TouchableOpacity style={styles.clearBtn} onPress={clearFilters} activeOpacity={0.8}>
+              <Text style={styles.clearBtnText}>CLEAR FILTERS</Text>
+            </TouchableOpacity>
           </View>
         )}
 
-        {filtered.map(r => {
-          const TypeIcon = r.icon;
-          return (
-            <TouchableOpacity key={r.id} activeOpacity={0.88} onPress={() => openDetail(r)}>
-              <View style={[styles.resourceCard, { borderLeftColor: r.color }]}>
-                {/* Icon */}
-                <View style={[styles.resourceIconWrap, { backgroundColor: r.bg }]}>
-                  <TypeIcon size={wp('5.5%')} color={r.color} />
-                </View>
+        {/* Status pill */}
+        <View style={styles.statusRow}>
+          <TouchableOpacity
+            style={styles.statusPill}
+            activeOpacity={0.8}
+            onPress={() => setStatusMenuOpen(true)}
+          >
+            <Text style={styles.statusText}>{STATUS_LABEL[status]}</Text>
+            <ChevronDown size={wp('4%')} color="#6B7280" />
+          </TouchableOpacity>
+        </View>
 
-                {/* Content */}
-                <View style={styles.resourceContent}>
-                  <Text style={styles.resourceTitle} numberOfLines={2}>{r.title}</Text>
+        {/* Day pager */}
+        <View style={styles.pagerRow}>
+          <TouchableOpacity style={styles.arrowBtn} onPress={goPrevDay} activeOpacity={0.7}>
+            <ChevronLeft size={wp('6%')} color="#6B7280" />
+          </TouchableOpacity>
+          <View style={styles.pagerCenter}>
+            <Text style={styles.pagerDay}>{SHORT_DAY[day]}</Text>
+            <View style={styles.dotsRow}>
+              {DAY_KEYS.map((_, i) => (
+                <View key={i} style={[styles.dot, i === dayIdx && styles.dotActive]} />
+              ))}
+            </View>
+          </View>
+          <TouchableOpacity style={styles.arrowBtn} onPress={goNextDay} activeOpacity={0.7}>
+            <ChevronRight size={wp('6%')} color="#6B7280" />
+          </TouchableOpacity>
+        </View>
 
-                  <View style={styles.resourceMetaRow}>
-                    <View style={[styles.subjectPill, { backgroundColor: `${r.color}18` }]}>
-                      <Text style={[styles.subjectPillText, { color: r.color }]}>{r.subject}</Text>
-                    </View>
-                    <Text style={styles.dotSep}>·</Text>
-                    <Text style={styles.resourceMeta}>{r.size}</Text>
-                    <Text style={styles.dotSep}>·</Text>
-                    <Text style={styles.resourceMeta}>{r.date}</Text>
-                  </View>
-
-                  {r.sharedWith.length > 0 ? (
-                    <View style={styles.sharedRow}>
-                      <View style={styles.sharedDot} />
-                      <Text style={styles.sharedText}>
-                        Shared with {r.sharedWith.length > 2
-                          ? `${r.sharedWith.slice(0, 2).join(', ')} +${r.sharedWith.length - 2}`
-                          : r.sharedWith.join(', ')}
-                      </Text>
-                    </View>
-                  ) : (
-                    <View style={styles.sharedRow}>
-                      <View style={[styles.sharedDot, { backgroundColor: '#D1D5DB' }]} />
-                      <Text style={[styles.sharedText, { color: '#9CA3AF' }]}>Not shared yet</Text>
-                    </View>
-                  )}
-                </View>
-
-                {/* Actions */}
-                <View style={styles.cardActions}>
-                  <TouchableOpacity
-                    style={[styles.actionIconBtn, { backgroundColor: r.bg }, downloading === r.id && { opacity: 0.6 }]}
-                    onPress={() => handleDownload(r)}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  >
-                    {downloading === r.id
-                      ? <Clock size={wp('4%')} color={r.color} />
-                      : <Download size={wp('4%')} color={r.color} />}
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.actionIconBtn, { backgroundColor: '#FEE2E2' }]}
-                    onPress={() => handleDelete(r)}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  >
-                    <Trash2 size={wp('4%')} color="#EF4444" />
-                  </TouchableOpacity>
-                </View>
+        {/* Resource cards */}
+        <View style={styles.list}>
+          {filtered.length === 0 ? (
+            <View style={styles.emptyState}>
+              <View style={styles.emptyIconWrap}>
+                <BookOpen size={wp('10%')} color="#BAE6FD" />
               </View>
-            </TouchableOpacity>
-          );
-        })}
+              <Text style={styles.emptyTitle}>No resources for {SHORT_DAY[day]}</Text>
+              <Text style={styles.emptySubtitle}>
+                Try a different day, or tap the + button to add a new resource.
+              </Text>
+            </View>
+          ) : (
+            filtered.map(r => {
+              const TypeIcon = r.icon;
+              return (
+                <TouchableOpacity key={r.id} activeOpacity={0.88} onPress={() => openDetail(r)}>
+                  <View style={[styles.resourceCard, { borderLeftColor: r.color }]}>
+                    <View style={[styles.resourceIconWrap, { backgroundColor: r.bg }]}>
+                      <TypeIcon size={wp('5.5%')} color={r.color} />
+                    </View>
 
-        <View style={{ height: hp('4%') }} />
+                    <View style={styles.resourceContent}>
+                      <View style={styles.titleRow}>
+                        <Text style={styles.resourceTitle} numberOfLines={2}>{r.title}</Text>
+                        <View style={styles.datePill}>
+                          <Text style={styles.datePillText}>{r.date}</Text>
+                        </View>
+                      </View>
+
+                      <View style={styles.resourceMetaRow}>
+                        <View style={[styles.subjectPill, { backgroundColor: `${r.color}18` }]}>
+                          <Text style={[styles.subjectPillText, { color: r.color }]}>{r.subject}</Text>
+                        </View>
+                        <Text style={styles.dotSep}>·</Text>
+                        <Text style={styles.resourceMeta}>{r.type}</Text>
+                        <Text style={styles.dotSep}>·</Text>
+                        <Text style={styles.resourceMeta}>{r.size}</Text>
+                      </View>
+
+                      {r.sharedWith.length > 0 ? (
+                        <View style={styles.sharedRow}>
+                          <View style={styles.sharedDot} />
+                          <Text style={styles.sharedText}>
+                            Shared with {r.sharedWith.length > 2
+                              ? `${r.sharedWith.slice(0, 2).join(', ')} +${r.sharedWith.length - 2}`
+                              : r.sharedWith.join(', ')}
+                          </Text>
+                        </View>
+                      ) : (
+                        <View style={styles.sharedRow}>
+                          <View style={[styles.sharedDot, { backgroundColor: '#D1D5DB' }]} />
+                          <Text style={[styles.sharedText, { color: '#9CA3AF' }]}>Not shared yet</Text>
+                        </View>
+                      )}
+                    </View>
+
+                    <View style={styles.cardActions}>
+                      <TouchableOpacity
+                        style={[styles.actionIconBtn, { backgroundColor: r.bg }, downloading === r.id && { opacity: 0.6 }]}
+                        onPress={() => handleDownload(r)}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        {downloading === r.id
+                          ? <Clock size={wp('4%')} color={r.color} />
+                          : <Download size={wp('4%')} color={r.color} />}
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.actionIconBtn, { backgroundColor: '#FEE2E2' }]}
+                        onPress={() => handleDelete(r)}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Trash2 size={wp('4%')} color="#EF4444" />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                </TouchableOpacity>
+              );
+            })
+          )}
+        </View>
       </ScrollView>
+
+      {/* Floating add button */}
+      <TouchableOpacity style={styles.fab} activeOpacity={0.85} onPress={() => setShowAdd(true)}>
+        <LinearGradient colors={['#7DD3FC', '#38BDF8'] as const} style={styles.fabInner}>
+          <Plus size={wp('6%')} color="#FFFFFF" />
+        </LinearGradient>
+      </TouchableOpacity>
+
+      {/* Status modal */}
+      <Modal visible={statusMenuOpen} transparent animationType="fade" onRequestClose={() => setStatusMenuOpen(false)}>
+        <TouchableOpacity activeOpacity={1} style={styles.statusBackdrop} onPress={() => setStatusMenuOpen(false)}>
+          <View style={styles.statusModalCard}>
+            <Text style={styles.statusModalTitle}>Resources</Text>
+            {(['current', 'previous'] as Status[]).map(opt => {
+              const selected = opt === status;
+              return (
+                <TouchableOpacity
+                  key={opt}
+                  style={[styles.statusModalOption, selected && styles.statusModalOptionActive]}
+                  activeOpacity={0.8}
+                  onPress={() => { setStatus(opt); setStatusMenuOpen(false); }}
+                >
+                  <Text style={[styles.statusModalText, selected && styles.statusModalTextActive]}>
+                    {STATUS_LABEL[opt]} Resources
+                  </Text>
+                  {selected && <Check size={wp('4.5%')} color="#38BDF8" />}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </TouchableOpacity>
+      </Modal>
 
       {/* ── Detail Modal ── */}
       <Modal visible={showDetail} animationType="slide" transparent>
@@ -383,7 +546,6 @@ export default function ResourcesScreen() {
             <View style={styles.modalHandle} />
             {selected && (
               <ScrollView showsVerticalScrollIndicator={false}>
-                {/* Coloured header banner */}
                 <LinearGradient
                   colors={[selected.color, `${selected.color}CC`]}
                   style={styles.detailBanner}
@@ -405,7 +567,6 @@ export default function ResourcesScreen() {
                 <View style={styles.detailBody}>
                   <Text style={styles.detailTitle}>{selected.title}</Text>
 
-                  {/* Meta chips */}
                   <View style={styles.detailMetaRow}>
                     <View style={[styles.metaChip, { backgroundColor: selected.bg }]}>
                       <BookOpen size={wp('3.2%')} color={selected.color} />
@@ -421,20 +582,18 @@ export default function ResourcesScreen() {
                     </View>
                   </View>
 
-                  {/* Description */}
                   <View style={styles.detailSection}>
                     <Text style={styles.detailSectionLabel}>About this resource</Text>
                     <Text style={styles.detailDesc}>{selected.description}</Text>
                   </View>
 
-                  {/* Shared with */}
                   {selected.sharedWith.length > 0 && (
                     <View style={styles.detailSection}>
                       <Text style={styles.detailSectionLabel}>Shared with</Text>
                       <View style={styles.sharedClassRow}>
                         {selected.sharedWith.map(cls => (
                           <View key={cls} style={styles.sharedClassPill}>
-                            <CheckCircle size={wp('3%')} color="#059669" />
+                            <CheckCircle size={wp('3%')} color="#0369A1" />
                             <Text style={styles.sharedClassText}>{cls}</Text>
                           </View>
                         ))}
@@ -442,7 +601,6 @@ export default function ResourcesScreen() {
                     </View>
                   )}
 
-                  {/* Action buttons */}
                   <View style={styles.detailActions}>
                     <TouchableOpacity
                       style={[styles.detailActionBtn, { backgroundColor: selected.bg }]}
@@ -463,16 +621,14 @@ export default function ResourcesScreen() {
                     </TouchableOpacity>
                   </View>
 
-                  {/* Share to class */}
                   <TouchableOpacity style={styles.shareToClassBtn} onPress={() => openShare(selected)}>
-                    <LinearGradient colors={['#059669', '#047857']} style={styles.shareToClassInner}>
+                    <LinearGradient colors={['#7DD3FC', '#38BDF8'] as const} style={styles.shareToClassInner}>
                       <Send size={wp('4.5%')} color="#FFFFFF" />
                       <Text style={styles.shareToClassText}>Share to Class</Text>
                       <ChevronRight size={wp('4.5%')} color="#FFFFFF" />
                     </LinearGradient>
                   </TouchableOpacity>
 
-                  {/* Delete */}
                   <TouchableOpacity style={styles.deleteBtn} onPress={() => handleDelete(selected)}>
                     <Trash2 size={wp('4.5%')} color="#EF4444" />
                     <Text style={styles.deleteBtnText}>Delete Resource</Text>
@@ -521,7 +677,7 @@ export default function ResourcesScreen() {
             </View>
 
             <TouchableOpacity style={styles.confirmShareBtn} onPress={confirmShare}>
-              <LinearGradient colors={['#059669', '#047857']} style={styles.confirmShareInner}>
+              <LinearGradient colors={['#7DD3FC', '#38BDF8'] as const} style={styles.confirmShareInner}>
                 <Send size={wp('4.5%')} color="#FFFFFF" />
                 <Text style={styles.confirmShareText}>
                   Share{selectedClasses.length > 0 ? ` to ${selectedClasses.length} class${selectedClasses.length > 1 ? 'es' : ''}` : ''}
@@ -538,11 +694,10 @@ export default function ResourcesScreen() {
           <View style={styles.modalSheet}>
             <View style={styles.modalHandle} />
             <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-              {/* Modal header */}
               <View style={styles.addHeader}>
                 <View style={styles.addHeaderLeft}>
                   <View style={styles.addHeaderIcon}>
-                    <Plus size={wp('4.5%')} color="#059669" />
+                    <Plus size={wp('4.5%')} color="#38BDF8" />
                   </View>
                   <View>
                     <Text style={styles.addHeaderTitle}>Add Resource</Text>
@@ -554,7 +709,6 @@ export default function ResourcesScreen() {
                 </TouchableOpacity>
               </View>
 
-              {/* Type selector */}
               <Text style={styles.addFieldLabel}>Type</Text>
               <View style={styles.typeGrid}>
                 {TYPES.map(t => {
@@ -575,7 +729,6 @@ export default function ResourcesScreen() {
                 })}
               </View>
 
-              {/* Title */}
               <Text style={styles.addFieldLabel}>Title</Text>
               <TextInput
                 style={styles.addInput}
@@ -585,7 +738,6 @@ export default function ResourcesScreen() {
                 onChangeText={setNewTitle}
               />
 
-              {/* Subject */}
               <Text style={styles.addFieldLabel}>Subject</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.addChipRow}>
                 {SUBJECTS.map(s => (
@@ -599,7 +751,6 @@ export default function ResourcesScreen() {
                 ))}
               </ScrollView>
 
-              {/* File picker — Documents */}
               {newType === 'Documents' && (
                 <>
                   <Text style={styles.addFieldLabel}>File</Text>
@@ -628,7 +779,6 @@ export default function ResourcesScreen() {
                 </>
               )}
 
-              {/* File picker — Videos */}
               {newType === 'Videos' && (
                 <>
                   <Text style={styles.addFieldLabel}>Video File</Text>
@@ -657,7 +807,6 @@ export default function ResourcesScreen() {
                 </>
               )}
 
-              {/* Link URL */}
               {newType === 'Links' && (
                 <>
                   <Text style={styles.addFieldLabel}>URL / Link</Text>
@@ -673,7 +822,6 @@ export default function ResourcesScreen() {
                 </>
               )}
 
-              {/* Description */}
               <Text style={styles.addFieldLabel}>Description</Text>
               <TextInput
                 style={[styles.addInput, styles.addTextArea]}
@@ -686,7 +834,7 @@ export default function ResourcesScreen() {
               />
 
               <TouchableOpacity style={styles.addSaveBtn} onPress={handleAddResource}>
-                <LinearGradient colors={['#059669', '#047857']} style={styles.addSaveBtnInner}>
+                <LinearGradient colors={['#7DD3FC', '#38BDF8'] as const} style={styles.addSaveBtnInner}>
                   <Plus size={wp('4.5%')} color="#FFFFFF" />
                   <Text style={styles.addSaveBtnText}>Add Resource</Text>
                 </LinearGradient>
@@ -700,64 +848,172 @@ export default function ResourcesScreen() {
   );
 }
 
-/* ── Styles ── */
+/* ── Sub-components ── */
+
+function FilterDropdown({ label, value, options, onChange }: {
+  label: string;
+  value: string | null;
+  options: string[];
+  onChange: (v: string | null) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={styles.dropdownWrap}>
+      <TouchableOpacity style={styles.dropdownBtn} activeOpacity={0.8} onPress={() => setOpen(o => !o)}>
+        <Text style={[styles.dropdownText, value && styles.dropdownTextActive]}>{value ?? label}</Text>
+        {open
+          ? <ChevronUp   size={wp('4%')} color="#9CA3AF" />
+          : <ChevronDown size={wp('4%')} color="#9CA3AF" />}
+      </TouchableOpacity>
+      {open && (
+        <View style={styles.dropdownMenu}>
+          {value && (
+            <TouchableOpacity style={styles.dropdownItem} onPress={() => { onChange(null); setOpen(false); }}>
+              <Text style={[styles.dropdownItemText, { color: '#EF4444' }]}>Clear</Text>
+            </TouchableOpacity>
+          )}
+          {options.map(opt => (
+            <TouchableOpacity
+              key={opt}
+              style={styles.dropdownItem}
+              onPress={() => { onChange(opt); setOpen(false); }}
+            >
+              <Text style={styles.dropdownItemText}>{opt}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
+function Checkbox({ label, checked, onToggle }: { label: string; checked: boolean; onToggle: () => void }) {
+  return (
+    <TouchableOpacity style={styles.checkRow} activeOpacity={0.7} onPress={onToggle}>
+      <View style={[styles.checkBox, checked && styles.checkBoxActive]}>
+        {checked && <Check size={wp('3.5%')} color="#FFFFFF" />}
+      </View>
+      <Text style={styles.checkLabel}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F0FDF4' },
+  container: { flex: 1, backgroundColor: '#F1F5F9' },
 
   /* Header */
-  header: { paddingHorizontal: wp('4%'), paddingTop: hp('1.5%'), paddingBottom: hp('2.5%') },
-  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: hp('2%') },
-  backBtn: {
-    width: wp('9%'), height: wp('9%'), borderRadius: wp('4.5%'),
-    backgroundColor: 'rgba(255,255,255,0.2)', justifyContent: 'center', alignItems: 'center',
+  header: {
+    paddingHorizontal: wp('4%'),
+    paddingTop: hp('1.5%'),
+    paddingBottom: hp('3%'),
+    borderBottomLeftRadius: wp('5%'),
+    borderBottomRightRadius: wp('5%'),
   },
-  headerCenter: { flexDirection: 'row', alignItems: 'center', gap: wp('3%') },
-  headerIconWrap: {
-    width: wp('10%'), height: wp('10%'), borderRadius: wp('2.5%'),
-    backgroundColor: 'rgba(255,255,255,0.2)', justifyContent: 'center', alignItems: 'center',
+  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  iconCircle: {
+    width: wp('11%'), height: wp('11%'), borderRadius: wp('5.5%'),
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    justifyContent: 'center', alignItems: 'center',
   },
-  headerTitle: { fontSize: wp('5%'), fontWeight: 'bold', color: '#FFFFFF' },
-  headerSub:   { fontSize: wp('3%'), color: 'rgba(255,255,255,0.8)', marginTop: hp('0.2%') },
-  addBtn: {
-    width: wp('9%'), height: wp('9%'), borderRadius: wp('4.5%'),
-    backgroundColor: 'rgba(255,255,255,0.2)', justifyContent: 'center', alignItems: 'center',
+  headerTitle: { fontSize: wp('5%'), color: '#FFFFFF', fontWeight: '500' },
+  mailWrap: { position: 'relative', padding: wp('1%') },
+  mailBadge: {
+    position: 'absolute', top: 0, right: 0,
+    minWidth: wp('4.5%'), height: wp('4.5%'), borderRadius: wp('2.25%'),
+    backgroundColor: '#EF4444',
+    justifyContent: 'center', alignItems: 'center', paddingHorizontal: wp('1%'),
+  },
+  mailBadgeText: { fontSize: wp('2.5%'), color: '#FFFFFF', fontWeight: '700' },
+
+  /* Search + filter */
+  searchRow: {
+    flexDirection: 'row', alignItems: 'center', gap: wp('3%'),
+    paddingHorizontal: wp('4%'), paddingTop: hp('2%'),
+  },
+  searchPill: {
+    flex: 1, backgroundColor: '#FFFFFF', borderRadius: wp('8%'),
+    borderWidth: 1, borderColor: '#E5E7EB',
+    paddingHorizontal: wp('5%'), paddingVertical: hp('1.3%'),
+  },
+  searchInput: { fontSize: wp('4%'), color: '#1F2937', padding: 0 },
+  toggleBtn: {
+    width: wp('11%'), height: wp('11%'), borderRadius: wp('5.5%'),
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1, borderColor: '#E5E7EB',
+    justifyContent: 'center', alignItems: 'center',
   },
 
-  /* Stats */
-  statsRow: {
-    flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.15)',
-    borderRadius: wp('3%'), paddingVertical: hp('1.5%'),
+  filterGrid: {
+    flexDirection: 'row', flexWrap: 'wrap',
+    paddingHorizontal: wp('4%'), paddingTop: hp('1.5%'),
+    gap: wp('3%') as any,
+    alignItems: 'center',
   },
-  statItem: {
-    flex: 1, alignItems: 'center', gap: hp('0.3%'), position: 'relative',
+  dropdownWrap: { width: '48%' },
+  dropdownBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    backgroundColor: '#FFFFFF', borderRadius: wp('8%'),
+    borderWidth: 1, borderColor: '#E5E7EB',
+    paddingHorizontal: wp('5%'), paddingVertical: hp('1.3%'),
   },
-  statIconWrap: {
-    width: wp('7%'), height: wp('7%'), borderRadius: wp('3.5%'),
-    justifyContent: 'center', alignItems: 'center', marginBottom: hp('0.3%'),
+  dropdownText: { fontSize: wp('3.8%'), color: '#9CA3AF' },
+  dropdownTextActive: { color: '#1F2937', fontWeight: '600' },
+  dropdownMenu: {
+    backgroundColor: '#FFFFFF', borderRadius: wp('3%'),
+    borderWidth: 1, borderColor: '#E5E7EB',
+    marginTop: hp('0.5%'), paddingVertical: hp('0.5%'),
+    shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06, shadowRadius: 6, elevation: 3,
   },
-  statNum:     { fontSize: wp('4.5%'), fontWeight: 'bold', color: '#FFFFFF' },
-  statLabel:   { fontSize: wp('2.8%'), color: 'rgba(255,255,255,0.8)' },
-  statDivider: { position: 'absolute', right: 0, top: '15%', width: 1, height: '70%', backgroundColor: 'rgba(255,255,255,0.3)' },
+  dropdownItem: { paddingHorizontal: wp('4%'), paddingVertical: hp('1%') },
+  dropdownItemText: { fontSize: wp('3.6%'), color: '#1F2937' },
 
-  /* Filter */
-  filterWrapper: { backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#F3F4F6' },
-  filterScroll:  { paddingHorizontal: wp('4%'), paddingVertical: hp('1.5%'), gap: wp('2.5%') },
-  filterChip: {
-    flexDirection: 'row', alignItems: 'center', gap: wp('1.5%'),
-    paddingHorizontal: wp('3.5%'), paddingVertical: hp('0.9%'),
-    borderRadius: wp('5%'), backgroundColor: '#F9FAFB',
+  checkRow: { flexDirection: 'row', alignItems: 'center', gap: wp('2%'), width: '48%' },
+  checkBox: {
+    width: wp('5%'), height: wp('5%'), borderRadius: wp('1%'),
+    borderWidth: 1.5, borderColor: '#9CA3AF',
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center', alignItems: 'center',
+  },
+  checkBoxActive: { backgroundColor: '#38BDF8', borderColor: '#38BDF8' },
+  checkLabel: { fontSize: wp('3.8%'), color: '#374151' },
+
+  clearBtn: {
+    width: '100%',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1, borderColor: '#E5E7EB',
+    borderRadius: wp('1.5%'),
+    paddingVertical: hp('1.3%'),
+    alignItems: 'center',
+    marginTop: hp('0.5%'),
+  },
+  clearBtnText: { fontSize: wp('3.6%'), color: '#1F2937', fontWeight: '700', letterSpacing: 0.5 },
+
+  /* Status pill */
+  statusRow: { alignItems: 'center', paddingTop: hp('2%') },
+  statusPill: {
+    flexDirection: 'row', alignItems: 'center', gap: wp('2%'),
+    paddingHorizontal: wp('5%'), paddingVertical: hp('1%'),
+    borderRadius: wp('2%'),
+    backgroundColor: '#FFFFFF',
     borderWidth: 1, borderColor: '#E5E7EB',
   },
-  filterChipText:       { fontSize: wp('3.3%'), color: '#6B7280', fontWeight: '600' },
-  filterChipTextActive: { color: '#FFFFFF', fontWeight: '700' },
-  filterBadge: {
-    paddingHorizontal: wp('1.8%'), paddingVertical: hp('0.15%'),
-    borderRadius: wp('3%'), minWidth: wp('5%'), alignItems: 'center',
-  },
-  filterBadgeText: { fontSize: wp('2.8%'), color: '#059669', fontWeight: '700' },
+  statusText: { fontSize: wp('3.8%'), color: '#1F2937', fontWeight: '500' },
 
-  /* Resource cards */
-  list: { paddingHorizontal: wp('4%'), paddingTop: hp('2%'), gap: hp('1.3%') },
+  /* Day pager */
+  pagerRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: wp('8%'), paddingTop: hp('2.5%'),
+  },
+  arrowBtn: { padding: wp('1.5%') },
+  pagerCenter: { alignItems: 'center', gap: hp('0.6%') },
+  pagerDay: { fontSize: wp('5%'), color: '#1F2937', fontWeight: '500' },
+  dotsRow: { flexDirection: 'row', gap: wp('1.5%') },
+  dot: { width: wp('2%'), height: wp('2%'), borderRadius: wp('1%'), backgroundColor: '#D1D5DB' },
+  dotActive: { backgroundColor: '#38BDF8', width: wp('2.2%'), height: wp('2.2%'), borderRadius: wp('1.1%') },
+
+  /* Resource list */
+  list: { paddingHorizontal: wp('4%'), paddingTop: hp('2.5%'), gap: hp('1.3%') },
 
   resourceCard: {
     flexDirection: 'row', alignItems: 'center', gap: wp('3%'),
@@ -772,15 +1028,23 @@ const styles = StyleSheet.create({
     justifyContent: 'center', alignItems: 'center', flexShrink: 0,
   },
   resourceContent: { flex: 1, gap: hp('0.4%') },
-  resourceTitle:   { fontSize: wp('3.8%'), fontWeight: '700', color: '#111827', lineHeight: wp('5.5%') },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: wp('2%') },
+  resourceTitle: { flex: 1, fontSize: wp('3.8%'), fontWeight: '700', color: '#111827', lineHeight: wp('5.5%') },
+  datePill: {
+    backgroundColor: '#E0F2FE',
+    paddingHorizontal: wp('2%'), paddingVertical: hp('0.2%'),
+    borderRadius: wp('2%'),
+  },
+  datePillText: { fontSize: wp('2.8%'), color: '#0369A1', fontWeight: '700' },
+
   resourceMetaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: wp('1%') },
   subjectPill:     { paddingHorizontal: wp('2%'), paddingVertical: hp('0.15%'), borderRadius: wp('2%') },
   subjectPillText: { fontSize: wp('2.8%'), fontWeight: '700' },
   dotSep:          { fontSize: wp('2.8%'), color: '#D1D5DB' },
   resourceMeta:    { fontSize: wp('2.8%'), color: '#9CA3AF', fontWeight: '500' },
   sharedRow:       { flexDirection: 'row', alignItems: 'center', gap: wp('1.5%') },
-  sharedDot:       { width: wp('1.8%'), height: wp('1.8%'), borderRadius: wp('1%'), backgroundColor: '#059669' },
-  sharedText:      { fontSize: wp('2.8%'), color: '#059669', fontWeight: '600' },
+  sharedDot:       { width: wp('1.8%'), height: wp('1.8%'), borderRadius: wp('1%'), backgroundColor: '#38BDF8' },
+  sharedText:      { fontSize: wp('2.8%'), color: '#0369A1', fontWeight: '600' },
 
   cardActions:    { alignItems: 'center', gap: hp('0.6%') },
   actionIconBtn: {
@@ -789,16 +1053,54 @@ const styles = StyleSheet.create({
   },
 
   /* Empty state */
-  emptyState: { alignItems: 'center', paddingVertical: hp('8%'), gap: hp('1.5%') },
+  emptyState: { alignItems: 'center', paddingVertical: hp('5%'), gap: hp('1%') },
   emptyIconWrap: {
     width: wp('20%'), height: wp('20%'), borderRadius: wp('10%'),
-    backgroundColor: '#D1FAE5', justifyContent: 'center', alignItems: 'center',
+    backgroundColor: '#E0F2FE', justifyContent: 'center', alignItems: 'center',
     marginBottom: hp('1%'),
   },
-  emptyTitle:    { fontSize: wp('4.5%'), fontWeight: '700', color: '#374151' },
-  emptySubtitle: { fontSize: wp('3.5%'), color: '#9CA3AF', textAlign: 'center' },
+  emptyTitle:    { fontSize: wp('4.2%'), fontWeight: '700', color: '#374151' },
+  emptySubtitle: { fontSize: wp('3.4%'), color: '#9CA3AF', textAlign: 'center', paddingHorizontal: wp('8%') },
 
-  /* Modal base */
+  /* FAB */
+  fab: {
+    position: 'absolute', right: wp('5%'), bottom: hp('3%'),
+    borderRadius: wp('8%'), overflow: 'hidden',
+    shadowColor: '#0369A1',
+    shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6,
+  },
+  fabInner: {
+    width: wp('14%'), height: wp('14%'), borderRadius: wp('7%'),
+    justifyContent: 'center', alignItems: 'center',
+  },
+
+  /* Status modal */
+  statusBackdrop: {
+    flex: 1, backgroundColor: 'rgba(0,0,0,0.4)',
+    justifyContent: 'center', alignItems: 'center',
+    paddingHorizontal: wp('8%'),
+  },
+  statusModalCard: {
+    width: '100%', backgroundColor: '#FFFFFF',
+    borderRadius: wp('4%'), padding: wp('5%'),
+    gap: hp('0.5%'),
+    shadowColor: '#000', shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15, shadowRadius: 12, elevation: 6,
+  },
+  statusModalTitle: {
+    fontSize: wp('4.2%'), fontWeight: '700', color: '#1F2937',
+    marginBottom: hp('1%'),
+  },
+  statusModalOption: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingVertical: hp('1.5%'), paddingHorizontal: wp('3%'),
+    borderRadius: wp('2.5%'),
+  },
+  statusModalOptionActive: { backgroundColor: '#E0F2FE' },
+  statusModalText: { fontSize: wp('4%'), color: '#374151' },
+  statusModalTextActive: { color: '#0369A1', fontWeight: '700' },
+
+  /* Detail modal */
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
   modalSheet: {
     backgroundColor: '#FFFFFF', borderTopLeftRadius: wp('6%'), borderTopRightRadius: wp('6%'),
@@ -820,7 +1122,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#F3F4F6', justifyContent: 'center', alignItems: 'center',
   },
 
-  /* Detail modal */
   detailBanner: {
     borderRadius: wp('4%'), paddingVertical: hp('4%'), alignItems: 'center',
     marginBottom: hp('2%'), position: 'relative', overflow: 'hidden',
@@ -853,9 +1154,9 @@ const styles = StyleSheet.create({
   sharedClassRow:  { flexDirection: 'row', flexWrap: 'wrap', gap: wp('2%') },
   sharedClassPill: {
     flexDirection: 'row', alignItems: 'center', gap: wp('1.5%'),
-    backgroundColor: '#D1FAE5', paddingHorizontal: wp('3%'), paddingVertical: hp('0.5%'), borderRadius: wp('3%'),
+    backgroundColor: '#E0F2FE', paddingHorizontal: wp('3%'), paddingVertical: hp('0.5%'), borderRadius: wp('3%'),
   },
-  sharedClassText: { fontSize: wp('3.2%'), color: '#059669', fontWeight: '600' },
+  sharedClassText: { fontSize: wp('3.2%'), color: '#0369A1', fontWeight: '600' },
 
   detailActions:    { flexDirection: 'row', gap: wp('3%'), marginTop: hp('2%'), marginBottom: hp('1.5%') },
   detailActionBtn: {
@@ -871,7 +1172,6 @@ const styles = StyleSheet.create({
   },
   shareToClassText: { flex: 1, textAlign: 'center', fontSize: wp('4%'), fontWeight: '700', color: '#FFFFFF' },
 
-  /* Share modal */
   shareHeader:       { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: hp('1.5%') },
   shareHeaderTitle:  { fontSize: wp('4.5%'), fontWeight: '700', color: '#111827' },
   shareResourceName: { fontSize: wp('3.3%'), color: '#6B7280', marginTop: hp('0.3%') },
@@ -883,7 +1183,7 @@ const styles = StyleSheet.create({
     borderRadius: wp('3%'), backgroundColor: '#F9FAFB',
     borderWidth: 1.5, borderColor: '#E5E7EB',
   },
-  shareClassChipActive: { backgroundColor: '#059669', borderColor: '#059669' },
+  shareClassChipActive: { backgroundColor: '#38BDF8', borderColor: '#38BDF8' },
   shareClassText:       { fontSize: wp('3.5%'), color: '#374151', fontWeight: '500' },
   shareClassTextActive: { color: '#FFFFFF', fontWeight: '700' },
   emptyCircle: {
@@ -904,7 +1204,7 @@ const styles = StyleSheet.create({
   addHeaderLeft: { flexDirection: 'row', alignItems: 'center', gap: wp('3%') },
   addHeaderIcon: {
     width: wp('10%'), height: wp('10%'), borderRadius: wp('2.5%'),
-    backgroundColor: '#D1FAE5', justifyContent: 'center', alignItems: 'center',
+    backgroundColor: '#E0F2FE', justifyContent: 'center', alignItems: 'center',
   },
   addHeaderTitle: { fontSize: wp('4.5%'), fontWeight: '700', color: '#111827' },
   addHeaderSub:   { fontSize: wp('3%'), color: '#9CA3AF', marginTop: hp('0.2%') },
@@ -934,10 +1234,10 @@ const styles = StyleSheet.create({
   addChipRow: { flexDirection: 'row', gap: wp('2%'), marginBottom: hp('0.5%') },
   addSubjectChip: {
     paddingHorizontal: wp('3.5%'), paddingVertical: hp('0.8%'),
-    borderRadius: wp('5%'), backgroundColor: '#F0FDF4',
-    borderWidth: 1, borderColor: '#D1FAE5',
+    borderRadius: wp('5%'), backgroundColor: '#F0F9FF',
+    borderWidth: 1, borderColor: '#BAE6FD',
   },
-  addSubjectChipActive:  { backgroundColor: '#059669', borderColor: '#059669' },
+  addSubjectChipActive:  { backgroundColor: '#38BDF8', borderColor: '#38BDF8' },
   addSubjectText:        { fontSize: wp('3.2%'), color: '#374151', fontWeight: '500' },
   addSubjectTextActive:  { color: '#FFFFFF', fontWeight: '700' },
 
